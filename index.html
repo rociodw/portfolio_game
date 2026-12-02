@@ -654,7 +654,7 @@
           <img src="assets/meta/avatar_meta.png" alt="">
         </div>
         <h2 id="overlay-title" hidden></h2>
-        <p id="overlay-copy">Recorre las diferentes etapas y obtén conocimientos, habilidades y tecnologías. ¡Ojo!, cuidado con los obstáculos, tienes 3 vidas.</p>
+        <p id="overlay-copy">Recorre mi trayectoria profesional y descubre los conocimientos, habilidades y tecnologías que he adquirido en cada etapa. ¡Ojo!, cuidado con los obstáculos, tienes 3 vidas.</p>
         <div id="intro">
           <section class="intro-block">
             <ul class="intro-list intro-items">
@@ -694,7 +694,7 @@
       </div>
       <div class="card-actions">
         <button class="btn" id="start" type="button">Empezar</button>
-        <button class="btn ghost" id="score" type="button" hidden>Ver mi puntuación</button>
+        <button class="btn ghost" id="score" type="button" hidden>Ver lo que he recogido</button>
       </div>
     </div>
   </div>
@@ -770,10 +770,10 @@
         jump: "assets/obstaculos/4_saltar_llaves.png",
         duck: "assets/obstaculos/4_esquivar_gaviota.png",
         items: [
-          item("tech", "WIX"),
+          item("tech", "Wix"),
           item("skill", "Resolución de problemas"),
           item("skill", "Gestión del tiempo"),
-          item("knowledge", "Creación de web destinado a alquiler"),
+          item("knowledge", "Creación de web destinada a alquiler"),
           item("knowledge", "Creación y gestión de contenidos"),
           item("knowledge", "Diseño y redacción publicitaria")
         ]
@@ -798,7 +798,7 @@
         ]
       },
       {
-        name: "6/8Cine",
+        name: "6/8 Cine",
         bg: "assets/escenarios/6_cine.png",
         ground: 0.227,
         min: 8,
@@ -815,7 +815,7 @@
         duck: "assets/obstaculos/7_esquivar_cardSorting.png",
         items: [
           item("tech", "Figma"),
-          item("tech", "Wordpress"),
+          item("tech", "WordPress"),
           item("skill", "Empatía"),
           item("knowledge", "Diseño centrado en usuarios"),
           item("knowledge", "Accesibilidad"),
@@ -834,7 +834,7 @@
         duck: "assets/obstaculos/8_esquivar_menu.png",
         items: [
           item("tech", "Shopify"),
-          item("tech", "Chat GPT, Cursor y Codex"),
+          item("tech", "ChatGPT, Cursor y Codex"),
           item("tech", "PrestaShop"),
           item("tech", "Webflow"),
           item("skill", "Autonomía y gestión de proyectos"),
@@ -846,7 +846,7 @@
           item("knowledge", "Gestión y estructuración de catálogos de moda"),
           item("knowledge", "Migración, sincronización de datos e integraciones"),
           item("knowledge", "Automatización e IA aplicada"),
-          item("knowledge", "Auditoria, usabilidad y control de calidad de la web")
+          item("knowledge", "Auditoría, usabilidad y control de calidad de la web")
         ]
       }
     ];
@@ -1103,6 +1103,12 @@
       document.getElementById("score").hidden = true;
       document.getElementById("overlay").classList.add("on");
       syncControls();
+    }
+
+    function pauseCopy() {
+      const stage = stageAt(state.time);
+      const label = stage.name.replace(/^\d+\/\d+\s*/, "");
+      return `Estás en la etapa ${STAGES.indexOf(stage) + 1} de ${STAGES.length}: ${label}. Aún te queda camino por delante. ¿Quieres continuar?`;
     }
 
     function syncControls() {
@@ -1381,7 +1387,7 @@
         return `<tr><td>${stage.name}</td><td>${cell("knowledge")}</td><td>${cell("skill")}</td><td>${cell("tech")}</td></tr>`;
       }).join("");
       summary.innerHTML = rows
-        ? `<table><thead><tr><th>Sección</th><th>Conocimientos</th><th>Habilidades</th><th>Tecnologías</th></tr></thead><tbody>${rows}</tbody></table>`
+        ? `<table><thead><tr><th>Etapa</th><th>Conocimientos</th><th>Habilidades</th><th>Tecnologías</th></tr></thead><tbody>${rows}</tbody></table>`
         : `<p class="empty-score">Todavía no has recogido ningún objeto.</p>`;
       summary.hidden = false;
       document.querySelector("#overlay .card").classList.add("wide");
@@ -1390,7 +1396,7 @@
     function win() {
       if (state.mode === "won") return;
       state.mode = "won";
-      showOverlay("¡Enorabuena por llegar hasta aquí!", "", "Jugar otra vez", "");
+      showOverlay("¡Enhorabuena por llegar hasta aquí!", "", "Jugar otra vez", "");
       renderSummary(false);
       document.getElementById("overlay-hero").hidden = false;
       document.querySelector("#overlay .card").classList.add("celebrate");
@@ -1424,7 +1430,7 @@
 
     document.getElementById("score").addEventListener("click", () => {
       if (state.mode !== "dead") return;
-      showOverlay("Tu puntuación", "", "Reintentar", "");
+      showOverlay("Lo que has recogido", "", "Reintentar", "");
       renderSummary(true);
     });
 
@@ -1435,7 +1441,7 @@
       modeBeforeRestart = state.mode;
       state.mode = "restart";
       syncControls();
-      showOverlay("Reiniciar", "¡Volver a empezar es otra oportunidad para mejorar! Pero recuerda que perderás todos los objetos que has recogido hasta ahora. ¿Estás seguro de volver al inicio?", "Sí, quiero empezar de nuevo", "");
+      showOverlay("Reiniciar", "¡Volver a empezar es otra oportunidad para mejorar! Pero recuerda que perderás todos los objetos que has recogido hasta ahora. ¿Seguro que quieres volver al inicio?", "Sí, quiero empezar de nuevo", "");
     }
 
     function cancelRestart() {
@@ -1444,7 +1450,7 @@
       if (previous === "paused") {
         state.mode = "paused";
         syncControls();
-        showOverlay("Pausa", `Estás en ${stageAt(state.time).name}. Aún te queda camino por delante. ¿Quieres continuar?`, "Reanudar", "");
+        showOverlay("Pausa", pauseCopy(), "Reanudar", "");
         return;
       }
       if (previous === "dead") {
@@ -1491,7 +1497,7 @@
       if (state.mode !== "playing") return;
       state.mode = "paused";
       syncControls();
-      showOverlay("Pausa", `Estás en ${stageAt(state.time).name}. Aún te queda camino por delante. ¿Quieres continuar?`, "Reanudar", "");
+      showOverlay("Pausa", pauseCopy(), "Reanudar", "");
     });
 
     document.getElementById("mute").addEventListener("click", () => {
