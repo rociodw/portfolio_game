@@ -1276,7 +1276,9 @@
 
             const GROUND = 0.247;
             const GAME_SPEED = 220;
-            const DUCK_MIN = 1;
+            // Tiempo mínimo agachado tras un toque rápido; después se levanta al soltar,
+            // salvo que tenga un obstáculo aéreo encima (entonces espera a que pase).
+            const DUCK_MIN = 0.35;
             const STAGE_PAD = 1;
             // Tamaño de avatar de referencia: con él, la velocidad y el salto tienen sus valores base.
             const REF_SIZE = 190;
@@ -1640,6 +1642,17 @@
                     suspend() {
                         if (ctx && ctx.state === "running") ctx.suspend();
                     },
+                    // iPhone/iPad (Safari) solo deja arrancar el audio dentro de un gesto del usuario
+                    // (tocar, hacer clic, pulsar una tecla). Se «desbloquea» ahí con un sonido vacío.
+                    unlock() {
+                        if (!on()) return;
+                        const c = init();
+                        if (c.state !== "running") c.resume();
+                        const silent = c.createBufferSource();
+                        silent.buffer = c.createBuffer(1, 1, c.sampleRate);
+                        silent.connect(c.destination);
+                        silent.start();
+                    },
                 };
             })();
 
@@ -1915,7 +1928,8 @@
                     const wasDuck = state.duck;
                     state.duck =
                         (state.wantDuck ||
-                            (wasDuck && state.time < state.duckUntil)) &&
+                            (wasDuck &&
+                                (state.time < state.duckUntil || state.ceiling))) &&
                         onGround;
                     if (state.duck && !wasDuck) {
                         state.duckUntil = state.time + DUCK_MIN;
@@ -2062,6 +2076,7 @@
                     }
                 }
 
+                let ceiling = false;
                 state.entities.forEach((entity) => {
                     if (entity.done) {
                         entity.el.hidden = true;
@@ -2219,6 +2234,10 @@
                         );
                     }
                     if (duckLine !== null) {
+                        // ¿Hay un obstáculo aéreo encima o a punto de llegar? Entonces no se levanta aún.
+                        const margin = GAME_SPEED * scale * 0.15;
+                        if (rect.x1 < playerRect.x2 + margin && rect.x2 > playerRect.x1 - margin)
+                            ceiling = true;
                         // Obstáculo aéreo: choca solo si la cabeza (casi sin margen) llega a su base real.
                         rect.y1 = duckLine;
                         body = {
@@ -2237,6 +2256,7 @@
                         }
                     } else hit();
                 });
+                state.ceiling = ceiling;
             }
 
             function collect(entity) {
@@ -2542,6 +2562,10 @@
             });
 
             // Al cambiar de pestaña: la partida se pausa y el audio se detiene.
+            ["pointerdown", "pointerup", "touchend", "click", "keydown"].forEach((type) =>
+                window.addEventListener(type, () => sfx.unlock(), { capture: true, passive: true }),
+            );
+
             document.addEventListener("visibilitychange", () => {
                 if (!document.hidden) return;
                 if (state.mode === "playing") document.getElementById("pause").click();
