@@ -1,1556 +1,2541 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="es">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Trayectoria</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Lora:wght@500;600&family=Nunito:wght@400;600;700&display=swap" rel="stylesheet">
-  <style>
-    :root {
-      --ink: #F5F5F5;
-      --panel: #F5F5F5;
-      --cream: #45322E;
-      --dim: rgba(69, 50, 46, 0.62);
-      --line: rgba(69, 50, 46, 0.18);
-      --yellow: #f0d430;
-      --hud: 78px;
-    }
-
-    * { box-sizing: border-box; }
-
-    html, body {
-      margin: 0;
-      height: 100%;
-      overflow: hidden;
-      overscroll-behavior: none;
-      background: var(--ink);
-      color: var(--cream);
-      font-family: "Nunito", sans-serif;
-      font-size: 15px;
-    }
-
-    h1, h2, .kicker { font-family: "Lora", Georgia, serif; font-weight: 600; }
-
-    button { font-family: inherit; color: inherit; }
-
-    :focus-visible {
-      outline: 2px solid var(--yellow);
-      outline-offset: 3px;
-    }
-
-    #app {
-      height: 100%;
-      display: grid;
-      grid-template-rows: auto 1fr auto;
-      max-width: 1100px;
-      margin: 0 auto;
-    }
-
-    .topbar, .hud {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      background: var(--panel);
-    }
-
-    .topbar {
-      padding: 12px 14px;
-      border-bottom: 2px solid var(--line);
-    }
-
-    .stage {
-      display: flex;
-      flex-direction: column;
-      align-items: flex-start;
-      gap: 6px;
-      flex: 1;
-      min-width: 0;
-    }
-
-    .topbar h1 {
-      margin: 0;
-      font-size: 18px;
-      line-height: 1.3;
-    }
-
-    .lives { display: flex; gap: 6px; flex: none; align-items: center; }
-
-    .heart {
-      width: 28px;
-      height: 28px;
-      flex: none;
-      display: block;
-      background-color: #45322E;
-      -webkit-mask: var(--icon) center / contain no-repeat;
-      mask: var(--icon) center / contain no-repeat;
-      image-rendering: pixelated;
-    }
-
-    .counters { display: flex; gap: 8px; flex: none; }
-
-    .counter {
-      display: grid;
-      grid-template-columns: 38px auto;
-      grid-template-rows: auto auto;
-      column-gap: 8px;
-      align-items: center;
-      min-width: 132px;
-      padding: 6px 10px 6px 6px;
-      border: 2px solid var(--line);
-    }
-
-    .counter img {
-      grid-row: 1 / span 2;
-      width: 38px;
-      height: 38px;
-      object-fit: contain;
-    }
-
-    .progress-ring {
-      position: relative;
-      flex: none;
-      align-self: center;
-      display: grid;
-      place-items: center;
-      width: 54px;
-      height: 54px;
-      background: none;
-      border: 0;
-      padding: 0;
-    }
-
-    .progress-ring svg {
-      width: 100%;
-      height: 100%;
-      display: block;
-    }
-
-    .progress-ring circle {
-      fill: none;
-      stroke-width: 2;
-    }
-
-    .progress-ring .ring-track { stroke: var(--line); }
-
-    .progress-ring .ring-value {
-      stroke: var(--cream);
-      stroke-linecap: butt;
-      stroke-dasharray: 138.23;
-      stroke-dashoffset: 138.23;
-      transform: rotate(-90deg);
-      transform-origin: center;
-    }
-
-    .progress-ring .pct {
-      position: absolute;
-      left: 50%;
-      top: 50%;
-      transform: translate(-50%, -50%);
-      font-size: 11px;
-      font-weight: 700;
-      line-height: 1;
-    }
-
-    .counter .n { font-size: 16px; font-weight: 700; line-height: 1.2; }
-    .counter .l {
-      color: var(--dim);
-      font-size: 11px;
-      font-weight: 600;
-      line-height: 1.3;
-      text-transform: uppercase;
-    }
-
-    #world {
-      position: relative;
-      overflow: hidden;
-      background: #F5F5F5;
-      touch-action: none;
-    }
-
-    #strip { position: absolute; inset: 0; z-index: 0; pointer-events: none; }
-
-    .bg-panel {
-      position: absolute;
-      top: 0;
-      left: 0;
-      width: 100%;
-      height: 100%;
-      overflow: hidden;
-    }
-
-    .bg-img {
-      position: absolute;
-      left: 0;
-      width: 100%;
-      height: 100%;
-      opacity: 0.55;
-      background-repeat: no-repeat;
-      background-size: 100% 100%;
-      background-position: left bottom;
-    }
-
-    .actor, .ent {
-      position: absolute;
-      z-index: 1;
-      background-position: center;
-      background-repeat: no-repeat;
-      background-size: contain;
-      pointer-events: none;
-    }
-
-    .ent img {
-      width: 100%;
-      height: 100%;
-      object-fit: contain;
-      display: block;
-    }
-
-    .hud {
-      position: relative;
-      z-index: 5;
-      min-height: 78px;
-      padding: 0 14px 0 18px;
-      border-top: 2px solid var(--line);
-    }
-
-    .toast {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      min-width: 0;
-      flex: 1;
-    }
-
-    .toast img {
-      width: 54px;
-      height: 54px;
-      object-fit: contain;
-      flex: none;
-    }
-
-    .toast .name {
-      margin: 0;
-      font-size: 15px;
-      font-weight: 600;
-      line-height: 1.35;
-    }
-
-    .hud-actions { display: flex; gap: 8px; flex: none; align-items: stretch; }
-
-    .btn {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 8px;
-      border: 2px solid var(--cream);
-      background: var(--cream);
-      color: var(--ink);
-      padding: 12px 14px;
-      font-size: 15px;
-      font-weight: 700;
-      cursor: pointer;
-    }
-
-    .btn.ghost { background: transparent; color: var(--cream); }
-
-    .btn:disabled {
-      opacity: 1;
-      cursor: default;
-      background: rgba(69, 50, 46, 0.16);
-      color: rgba(69, 50, 46, 0.45);
-      border-color: rgba(69, 50, 46, 0.2);
-    }
-
-    .icon-btn {
-      width: 49px;
-      height: 49px;
-      align-self: center;
-      box-sizing: border-box;
-      padding: 8px;
-    }
-
-    .icon-btn svg {
-      width: 100%;
-      height: 100%;
-      display: block;
-    }
-
-    #mute .icon-on { display: none; }
-    #mute.is-on .icon-off { display: none; }
-    #mute.is-on .icon-on { display: block; }
-
-    #overlay {
-      position: fixed;
-      top: 0;
-      right: 0;
-      bottom: var(--hud);
-      left: 0;
-      z-index: 4;
-      display: none;
-      align-items: center;
-      justify-content: center;
-      background: rgba(69, 50, 46, 0.28);
-      padding: 12px;
-      box-sizing: border-box;
-      overflow: hidden;
-    }
-
-    #overlay.on { display: flex; }
-
-    .card {
-      width: min(480px, 100%);
-      padding: 23px;
-      background: var(--panel);
-      border: 2px solid var(--cream);
-      max-height: 100%;
-      min-height: 0;
-      flex: 0 1 auto;
-      display: flex;
-      flex-direction: column;
-      overflow: hidden;
-    }
-
-    .card-body {
-      overflow: auto;
-      min-height: 0;
-      flex: 1 1 auto;
-    }
-
-    .card.wide { width: min(960px, 100%); }
-
-    #summary { margin: 14px 0 0; overflow: visible; }
-
-    #summary table {
-      width: 100%;
-      border-collapse: collapse;
-      font-size: 13px;
-      line-height: 1.5;
-    }
-
-    #summary th, #summary td {
-      border-bottom: 2px solid var(--line);
-      text-align: left;
-      vertical-align: top;
-      padding: 8px 6px;
-    }
-
-    #summary th { color: var(--dim); font-weight: 400; }
-
-    .card h2 {
-      margin: 0 0 8px;
-      font-size: 26px;
-      line-height: 1.2;
-    }
-
-    #overlay-title[hidden],
-    #overlay-kicker[hidden] { display: none; }
-
-    .card p {
-      margin: 8px 0 10px;
-      color: var(--dim);
-      font-size: 15px;
-      line-height: 1.4;
-    }
-
-    #overlay-copy { color: var(--cream); margin: 0px 0 0; }
-
-    #overlay-hero {
-      width: 66px;
-      height: 78px;
-      margin: 0 auto 12px;
-      overflow: hidden;
-      position: relative;
-    }
-
-    #overlay-hero[hidden] { display: none; }
-
-    #overlay-hero img {
-      position: absolute;
-      width: 155px;
-      height: 155px;
-      max-width: none;
-      left: -56px;
-      top: -39px;
-      image-rendering: pixelated;
-    }
-
-    .card.celebrate #overlay-title { text-align: center; }
-
-    .kicker {
-      margin: 0;
-      color: var(--dim);
-      font-size: 14px;
-      letter-spacing: 0.04em;
-      text-transform: uppercase;
-    }
-
-    #intro { display: flex; flex-direction: column; gap: 16px; margin-top: 16px; }
-    #intro[hidden] { display: none; }
-
-    .intro-block + .intro-block {
-      position: relative;
-      border-top: 0;
-      padding-top: 0;
-    }
-
-    .intro-block + .intro-block::before {
-      content: "";
-      position: absolute;
-      top: -9px;
-      left: 0;
-      right: 0;
-      border-top: 2px solid var(--line);
-    }
-
-    .intro-block .kicker { margin-bottom: 6px; }
-
-    .intro-list {
-      display: flex;
-      gap: 8px;
-      margin: 0;
-      padding: 0;
-      list-style: none;
-    }
-
-    .intro-item, .intro-control {
-      flex: 1;
-      min-width: 0;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 4px;
-      text-align: center;
-    }
-
-    .intro-control { justify-content: flex-start; }
-
-    .intro-item img {
-      width: 32px;
-      height: 32px;
-      object-fit: contain;
-      image-rendering: pixelated;
-    }
-
-    .intro-label, .control-name {
-      display: block;
-      color: var(--cream);
-      font-size: 14px;
-      font-weight: 700;
-      line-height: 1.25;
-    }
-
-    .control-line {
-      display: block;
-      margin-top: 2px;
-      color: var(--dim);
-      font-size: 12px;
-      font-weight: 600;
-      line-height: 1.3;
-    }
-
-    .pose {
-      width: 36px;
-      height: 56px;
-      margin-top: 12px;
-      background-repeat: no-repeat;
-      background-size: 112px 112px;
-      image-rendering: pixelated;
-    }
-
-    .pose-duck {
-      background-image: url("assets/avatar/agachar.png");
-      background-position: -40px -25px;
-    }
-
-    .pose-jump {
-      background-image: url("assets/avatar/saltar.png");
-      background-position: -39px -31px;
-    }
-
-    .intro-vidas {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-    }
-
-    .intro-vidas .kicker { margin-bottom: 0; }
-
-    .intro-lives {
-      display: flex;
-      gap: 6px;
-      align-items: center;
-    }
-
-    .intro-lives .heart { width: 22px; height: 22px; }
-
-    #start { flex: none; padding: 10px 12px; }
-
-    .card-actions {
-      display: flex;
-      flex: none;
-      flex-direction: column;
-      gap: 8px;
-      margin-top: 16px;
-    }
-
-    .card-actions .btn { width: 100%; }
-
-    #score[hidden] { display: none; }
-
-    .empty-score {
-      margin: 0;
-      color: var(--cream);
-      font-size: 15px;
-      line-height: 1.4;
-    }
-
-    @media (max-width: 720px) {
-      .topbar { flex-wrap: wrap; align-items: center; }
-      .stage { flex: 1 1 10rem; }
-      .topbar h1 { font-size: 15px; }
-      .counters { margin-left: auto; justify-content: flex-end; }
-      .heart { width: 22px; height: 22px; }
-      #summary table { font-size: 12px; }
-      .counter {
-        display: flex;
-        align-items: center;
-        gap: 6px;
-        min-width: 0;
-        padding: 4px 8px;
-      }
-      .counter img { width: 26px; height: 26px; }
-      .counter .l { display: none; }
-      .counter .n { font-size: 14px; }
-      .progress-ring { width: 38px; height: 38px; }
-      .progress-ring .pct { font-size: 9px; }
-      .toast img { width: 40px; height: 40px; }
-      .toast .name { font-size: 13px; }
-      .hud { min-height: 72px; padding: 0 8px 0 10px; }
-      :root { --hud: 72px; }
-      .card { padding: 12px; }
-      .card h2 { font-size: 22px; }
-    }
-
-    @media (max-width: 560px) {
-      .counters {
-        flex: 1 1 100%;
-        width: 100%;
-        margin-left: 0;
-        justify-content: stretch;
-      }
-      .counter {
-        justify-content: center;
-        flex: 1 1 0;
-      }
-      .hud {
-        flex-direction: column;
-        align-items: stretch;
-        justify-content: center;
-        gap: 8px;
-        min-height: 0;
-        padding: 8px 10px;
-      }
-      .toast {
-        width: 100%;
-        flex: none;
-        justify-content: flex-start;
-        min-height: 40px;
-      }
-      .hud-actions {
-        width: 100%;
-        justify-content: stretch;
-        align-items: stretch;
-      }
-      .hud-actions .btn {
-        flex: 1 1 0;
-        min-width: 0;
-        height: 49px;
-        padding: 8px 14px;
-      }
-      .hud-actions .icon-btn {
-        flex: none;
-        width: 49px;
-        height: 49px;
-        align-self: center;
-        padding: 8px;
-      }
-      :root { --hud: 115px; }
-    }
-
-    @media (prefers-reduced-motion: reduce) {
-      #runner.run { animation: none; }
-    }
-  </style>
-</head>
-<body>
-  <div id="app">
-    <header class="topbar">
-      <div class="stage">
-        <h1 id="stage-name">Publicidad y Turismo</h1>
-        <div class="lives" id="lives" aria-label="3 vidas">
-          <span class="heart" style="--icon: url('assets/vidas/vida.png')"></span>
-          <span class="heart" style="--icon: url('assets/vidas/vida.png')"></span>
-          <span class="heart" style="--icon: url('assets/vidas/vida.png')"></span>
+    <head>
+        <meta charset="UTF-8" />
+        <meta
+            name="viewport"
+            content="width=device-width, initial-scale=1, viewport-fit=cover" />
+        <title>Trayectoria</title>
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+        <link
+            href="https://fonts.googleapis.com/css2?family=Lora:wght@500;600&family=Nunito:wght@400;600;700&display=swap"
+            rel="stylesheet" />
+        <style>
+            :root {
+                --ink: #f5f5f5;
+                --panel: #f5f5f5;
+                --cream: #45322e;
+                --dim: rgba(69, 50, 46, 0.62);
+                --line: rgba(69, 50, 46, 0.18);
+                --yellow: #f0d430;
+                --hud: 78px;
+            }
+
+            * {
+                box-sizing: border-box;
+            }
+
+            html,
+            body {
+                margin: 0;
+                height: 100%;
+                overflow: hidden;
+                overscroll-behavior: none;
+                background: var(--ink);
+                color: var(--cream);
+                font-family: "Nunito", sans-serif;
+                font-size: 15px;
+            }
+
+            h1,
+            h2,
+            .kicker {
+                font-family: "Lora", Georgia, serif;
+                font-weight: 600;
+            }
+
+            button {
+                font-family: inherit;
+                color: inherit;
+            }
+
+            :focus-visible {
+                outline: 2px solid var(--yellow);
+                outline-offset: 3px;
+            }
+
+            #app {
+                height: 100%;
+                display: grid;
+                grid-template-rows: auto 1fr auto;
+                max-width: 1100px;
+                margin: 0 auto;
+            }
+
+            .topbar,
+            .hud {
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                gap: 12px;
+                background: var(--panel);
+            }
+
+            .topbar {
+                padding: 12px 14px;
+                border-bottom: 2px solid var(--line);
+            }
+
+            .stage {
+                display: flex;
+                flex-direction: column;
+                align-items: flex-start;
+                gap: 6px;
+                flex: 1;
+                min-width: 0;
+            }
+
+            .topbar h1 {
+                margin: 0;
+                font-size: 18px;
+                line-height: 1.3;
+            }
+
+            .lives {
+                display: flex;
+                gap: 6px;
+                flex: none;
+                align-items: center;
+            }
+
+            .heart {
+                width: 28px;
+                height: 28px;
+                flex: none;
+                display: block;
+                background-color: #45322e;
+                -webkit-mask: var(--icon) center / contain no-repeat;
+                mask: var(--icon) center / contain no-repeat;
+                image-rendering: pixelated;
+            }
+
+            .counters {
+                display: flex;
+                gap: 8px;
+                flex: none;
+            }
+
+            .counter {
+                display: grid;
+                grid-template-columns: 38px auto;
+                grid-template-rows: auto auto;
+                column-gap: 8px;
+                align-items: center;
+                min-width: 132px;
+                padding: 6px 10px 6px 6px;
+                border: 2px solid var(--line);
+            }
+
+            .counter img {
+                grid-row: 1 / span 2;
+                width: 38px;
+                height: 38px;
+                object-fit: contain;
+            }
+
+            .progress-ring {
+                position: relative;
+                flex: none;
+                align-self: center;
+                display: grid;
+                place-items: center;
+                width: 54px;
+                height: 54px;
+                background: none;
+                border: 0;
+                padding: 0;
+            }
+
+            .progress-ring svg {
+                width: 100%;
+                height: 100%;
+                display: block;
+            }
+
+            .progress-ring circle {
+                fill: none;
+                stroke-width: 2;
+            }
+
+            .progress-ring .ring-track {
+                stroke: var(--line);
+            }
+
+            .progress-ring .ring-value {
+                stroke: var(--cream);
+                stroke-linecap: butt;
+                stroke-dasharray: 138.23;
+                stroke-dashoffset: 138.23;
+                transform: rotate(-90deg);
+                transform-origin: center;
+            }
+
+            .progress-ring .pct {
+                position: absolute;
+                left: 50%;
+                top: 50%;
+                transform: translate(-50%, -50%);
+                font-size: 11px;
+                font-weight: 700;
+                line-height: 1;
+            }
+
+            .counter .n {
+                font-size: 16px;
+                font-weight: 700;
+                line-height: 1.2;
+            }
+            .counter .l {
+                color: var(--dim);
+                font-size: 11px;
+                font-weight: 600;
+                line-height: 1.3;
+                text-transform: uppercase;
+            }
+
+            #world {
+                position: relative;
+                overflow: hidden;
+                background: #f5f5f5;
+                touch-action: none;
+            }
+
+            #strip {
+                position: absolute;
+                inset: 0;
+                z-index: 0;
+                pointer-events: none;
+            }
+
+            .bg-panel {
+                position: absolute;
+                top: 0;
+                left: 0;
+                width: 100%;
+                height: 100%;
+                overflow: hidden;
+            }
+
+            .bg-img {
+                position: absolute;
+                left: 0;
+                width: 100%;
+                height: 100%;
+                opacity: 0.55;
+                background-repeat: no-repeat;
+                background-size: 100% 100%;
+                background-position: left bottom;
+            }
+
+            .actor,
+            .ent {
+                position: absolute;
+                z-index: 1;
+                background-position: center;
+                background-repeat: no-repeat;
+                background-size: contain;
+                pointer-events: none;
+            }
+
+            .ent img {
+                width: 100%;
+                height: 100%;
+                object-fit: contain;
+                display: block;
+            }
+
+            .hud {
+                position: relative;
+                z-index: 5;
+                min-height: 78px;
+                padding: 0 14px 0 18px;
+                border-top: 2px solid var(--line);
+            }
+
+            .toast {
+                display: flex;
+                align-items: center;
+                gap: 12px;
+                min-width: 0;
+                flex: 1;
+            }
+
+            .toast img {
+                width: 54px;
+                height: 54px;
+                object-fit: contain;
+                flex: none;
+            }
+
+            .toast .name {
+                margin: 0;
+                font-size: 15px;
+                font-weight: 600;
+                line-height: 1.35;
+            }
+
+            .hud-actions {
+                display: flex;
+                gap: 8px;
+                flex: none;
+                align-items: stretch;
+            }
+
+            .btn {
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                gap: 8px;
+                border: 2px solid var(--cream);
+                background: var(--cream);
+                color: var(--ink);
+                padding: 12px 14px;
+                font-size: 15px;
+                font-weight: 700;
+                cursor: pointer;
+            }
+
+            .btn.ghost {
+                background: transparent;
+                color: var(--cream);
+            }
+
+            .btn:disabled {
+                opacity: 1;
+                cursor: default;
+                background: rgba(69, 50, 46, 0.16);
+                color: rgba(69, 50, 46, 0.45);
+                border-color: rgba(69, 50, 46, 0.2);
+            }
+
+            .icon-btn {
+                width: 49px;
+                height: 49px;
+                align-self: center;
+                box-sizing: border-box;
+                padding: 8px;
+            }
+
+            .icon-btn svg {
+                width: 100%;
+                height: 100%;
+                display: block;
+            }
+
+            #mute .icon-on {
+                display: none;
+            }
+            #mute.is-on .icon-off {
+                display: none;
+            }
+            #mute.is-on .icon-on {
+                display: block;
+            }
+
+            #overlay {
+                position: fixed;
+                top: 0;
+                right: 0;
+                bottom: var(--hud);
+                left: 0;
+                z-index: 4;
+                display: none;
+                align-items: center;
+                justify-content: center;
+                background: rgba(69, 50, 46, 0.28);
+                padding: 12px;
+                box-sizing: border-box;
+                overflow: hidden;
+            }
+
+            #overlay.on {
+                display: flex;
+            }
+
+            .card {
+                position: relative;
+                width: min(480px, 100%);
+                padding: 23px;
+                background: var(--panel);
+                border: 2px solid var(--cream);
+                max-height: 100%;
+                min-height: 0;
+                flex: 0 1 auto;
+                display: flex;
+                flex-direction: column;
+                overflow: hidden;
+            }
+
+            .overlay-close {
+                position: absolute;
+                top: 10px;
+                right: 10px;
+                z-index: 1;
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                width: 36px;
+                height: 36px;
+                padding: 0;
+                border: 2px solid var(--cream);
+                background: var(--panel);
+                color: var(--cream);
+                cursor: pointer;
+            }
+
+            .overlay-close[hidden] {
+                display: none;
+            }
+
+            .card.has-close #overlay-title {
+                padding-right: 32px;
+            }
+
+            .card-body {
+                overflow: auto;
+                min-height: 0;
+                flex: 1 1 auto;
+            }
+
+            .card.wide {
+                width: min(960px, 100%);
+            }
+
+            #summary {
+                margin: 14px 0 0;
+                overflow: visible;
+            }
+
+            #summary table {
+                width: 100%;
+                border-collapse: collapse;
+                font-size: 13px;
+                line-height: 1.5;
+            }
+
+            #summary th,
+            #summary td {
+                border-bottom: 2px solid var(--line);
+                text-align: left;
+                vertical-align: top;
+                padding: 8px 6px;
+            }
+
+            #summary th {
+                color: var(--dim);
+                font-weight: 400;
+            }
+
+            .card h2 {
+                margin: 0 0 8px;
+                font-size: 26px;
+                line-height: 1.2;
+            }
+
+            #overlay-title[hidden],
+            #overlay-kicker[hidden] {
+                display: none;
+            }
+
+            .card p {
+                margin: 8px 0 10px;
+                color: var(--dim);
+                font-size: 15px;
+                line-height: 1.4;
+            }
+
+            #overlay-copy {
+                color: var(--cream);
+                margin: 0px 0 0;
+                white-space: pre-line;
+            }
+
+            #overlay-hero {
+                width: 66px;
+                height: 78px;
+                margin: 0 auto 12px;
+                overflow: hidden;
+                position: relative;
+            }
+
+            #overlay-hero[hidden] {
+                display: none;
+            }
+
+            /* fantasma_bandera.png tiene otro encuadre: se ajusta para que ocupe el mismo hueco */
+            #overlay-hero.ghost img {
+                width: 89px;
+                height: 89px;
+                left: -12px;
+                top: -6px;
+            }
+
+            #overlay-hero img {
+                position: absolute;
+                width: 155px;
+                height: 155px;
+                max-width: none;
+                left: -56px;
+                top: -39px;
+                image-rendering: pixelated;
+            }
+
+            .card.celebrate #overlay-title,
+            .card.celebrate #overlay-copy {
+                text-align: center;
+            }
+
+            .kicker {
+                margin: 0;
+                color: var(--dim);
+                font-size: 14px;
+                letter-spacing: 0.04em;
+                text-transform: uppercase;
+            }
+
+            #intro {
+                display: flex;
+                flex-direction: column;
+                gap: 16px;
+                margin-top: 16px;
+            }
+            #intro[hidden] {
+                display: none;
+            }
+
+            .intro-block + .intro-block {
+                position: relative;
+                border-top: 0;
+                padding-top: 0;
+            }
+
+            .intro-block + .intro-block::before {
+                content: "";
+                position: absolute;
+                top: -9px;
+                left: 0;
+                right: 0;
+                border-top: 2px solid var(--line);
+            }
+
+            .intro-block .kicker {
+                margin-bottom: 6px;
+            }
+
+            .intro-list {
+                display: flex;
+                gap: 8px;
+                margin: 0;
+                padding: 0;
+                list-style: none;
+            }
+
+            .intro-item,
+            .intro-control {
+                flex: 1;
+                min-width: 0;
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                gap: 4px;
+                text-align: center;
+            }
+
+            .intro-control {
+                justify-content: flex-start;
+            }
+
+            .intro-item img {
+                width: 32px;
+                height: 32px;
+                object-fit: contain;
+                image-rendering: pixelated;
+            }
+
+            .intro-label,
+            .control-name {
+                display: block;
+                color: var(--cream);
+                font-size: 14px;
+                font-weight: 700;
+                line-height: 1.25;
+            }
+
+            .control-line {
+                display: block;
+                margin-top: 2px;
+                color: var(--dim);
+                font-size: 12px;
+                font-weight: 600;
+                line-height: 1.3;
+            }
+
+            .pose {
+                width: 36px;
+                height: 56px;
+                margin-top: 12px;
+                background-repeat: no-repeat;
+                background-size: 112px 112px;
+                image-rendering: pixelated;
+            }
+
+            .pose-duck {
+                background-image: url("assets/avatar/agachar.png");
+                background-position: -40px -25px;
+            }
+
+            .pose-jump {
+                background-image: url("assets/avatar/saltar.png");
+                background-position: -39px -31px;
+            }
+
+            .intro-vidas {
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                gap: 12px;
+            }
+
+            .intro-vidas .kicker {
+                margin-bottom: 0;
+            }
+
+            .intro-lives {
+                display: flex;
+                gap: 6px;
+                align-items: center;
+            }
+
+            .intro-lives .heart {
+                width: 22px;
+                height: 22px;
+            }
+
+            #start {
+                flex: none;
+                padding: 10px 12px;
+            }
+
+            .card-actions {
+                display: flex;
+                flex: none;
+                flex-direction: column;
+                gap: 8px;
+                margin-top: 16px;
+            }
+
+            .card-actions .btn {
+                width: 100%;
+            }
+
+            #score[hidden],
+            #keep-playing[hidden],
+            #dead-actions[hidden] {
+                display: none;
+            }
+
+            /* Acciones secundarias de la ventana sin vidas: en línea, con aspecto de enlace */
+            #dead-actions {
+                display: flex;
+                flex-wrap: wrap;
+                justify-content: center;
+                column-gap: 20px;
+            }
+
+            .link-btn {
+                min-height: 44px;
+                padding: 8px 4px;
+                border: 0;
+                background: transparent;
+                color: var(--cream);
+                font: inherit;
+                font-size: 15px;
+                font-weight: 600;
+                text-decoration: underline;
+                text-underline-offset: 3px;
+                cursor: pointer;
+            }
+
+            /* Avatar fantasma: dos imágenes que se funden entre sí */
+            #ghost {
+                position: absolute;
+                /* Por encima de escenario, obstáculos y objetos; por debajo del marcador y de las ventanas */
+                z-index: 3;
+                opacity: 0.8;
+                pointer-events: none;
+            }
+
+            #ghost[hidden] {
+                display: none;
+            }
+
+            #ghost img {
+                position: absolute;
+                inset: 0;
+                width: 100%;
+                height: 100%;
+                object-fit: contain;
+            }
+
+            #ghost img + img {
+                animation: ghost-float 0.25s ease-in-out infinite alternate;
+            }
+            #ghost.paused img + img {
+                animation-play-state: paused;
+            }
+
+            @keyframes ghost-float {
+                from {
+                    opacity: 0;
+                }
+                to {
+                    opacity: 1;
+                }
+            }
+
+            .empty-score {
+                margin: 0;
+                color: var(--cream);
+                font-size: 15px;
+                line-height: 1.4;
+            }
+
+            @media (max-width: 720px) {
+                .topbar {
+                    flex-wrap: wrap;
+                    align-items: center;
+                }
+                .stage {
+                    flex: 1 1 10rem;
+                }
+                .topbar h1 {
+                    font-size: 15px;
+                }
+                .counters {
+                    margin-left: auto;
+                    justify-content: flex-end;
+                }
+                .heart {
+                    width: 22px;
+                    height: 22px;
+                }
+                #summary table {
+                    font-size: 12px;
+                }
+                .counter {
+                    display: flex;
+                    align-items: center;
+                    gap: 6px;
+                    min-width: 0;
+                    padding: 4px 8px;
+                }
+                .counter img {
+                    width: 26px;
+                    height: 26px;
+                }
+                .counter .l {
+                    display: none;
+                }
+                .counter .n {
+                    font-size: 14px;
+                }
+                .progress-ring {
+                    width: 38px;
+                    height: 38px;
+                }
+                .progress-ring .pct {
+                    font-size: 9px;
+                }
+                .toast img {
+                    width: 40px;
+                    height: 40px;
+                }
+                .toast .name {
+                    font-size: 13px;
+                }
+                .hud {
+                    min-height: 72px;
+                    padding: 0 8px 0 10px;
+                }
+                :root {
+                    --hud: 72px;
+                }
+                .card {
+                    padding: 12px;
+                }
+                .card h2 {
+                    font-size: 22px;
+                }
+            }
+
+            @media (max-width: 560px) {
+                .counters {
+                    flex: 1 1 100%;
+                    width: 100%;
+                    margin-left: 0;
+                    justify-content: stretch;
+                }
+                .counter {
+                    justify-content: center;
+                    flex: 1 1 0;
+                }
+                .hud {
+                    flex-direction: column;
+                    align-items: stretch;
+                    justify-content: center;
+                    gap: 8px;
+                    min-height: 0;
+                    padding: 8px 10px;
+                }
+                .toast {
+                    width: 100%;
+                    flex: none;
+                    justify-content: flex-start;
+                    min-height: 40px;
+                }
+                .hud-actions {
+                    width: 100%;
+                    justify-content: stretch;
+                    align-items: stretch;
+                }
+                .hud-actions .btn {
+                    flex: 1 1 0;
+                    min-width: 0;
+                    height: 49px;
+                    padding: 8px 14px;
+                }
+                .hud-actions .icon-btn {
+                    flex: none;
+                    width: 49px;
+                    height: 49px;
+                    align-self: center;
+                    padding: 8px;
+                }
+                :root {
+                    --hud: 115px;
+                }
+            }
+
+            @media (prefers-reduced-motion: reduce) {
+                #runner.run {
+                    animation: none;
+                }
+                #ghost img + img {
+                    animation: none;
+                }
+            }
+        </style>
+    </head>
+    <body>
+        <div id="app">
+            <header class="topbar">
+                <div class="stage">
+                    <h1 id="stage-name">Publicidad y Turismo</h1>
+                    <div class="lives" id="lives" aria-label="3 vidas">
+                        <span
+                            class="heart"
+                            style="
+                                --icon: url(&quot;assets/vidas/vida.png&quot;);
+                            "></span>
+                        <span
+                            class="heart"
+                            style="
+                                --icon: url(&quot;assets/vidas/vida.png&quot;);
+                            "></span>
+                        <span
+                            class="heart"
+                            style="
+                                --icon: url(&quot;assets/vidas/vida.png&quot;);
+                            "></span>
+                    </div>
+                </div>
+                <div class="counters">
+                    <div class="counter">
+                        <img src="assets/objetos/puzzle.png" alt="" />
+                        <span class="n" id="n-knowledge">00</span>
+                        <span class="l">Conocimientos</span>
+                    </div>
+                    <div class="counter">
+                        <img src="assets/objetos/skill.png" alt="" />
+                        <span class="n" id="n-skill">00</span>
+                        <span class="l">Habilidades</span>
+                    </div>
+                    <div class="counter">
+                        <img src="assets/objetos/technologies.png" alt="" />
+                        <span class="n" id="n-tech">00</span>
+                        <span class="l">Tecnologías</span>
+                    </div>
+                    <div
+                        class="progress-ring"
+                        id="progress-ring"
+                        role="img"
+                        aria-label="0% de los objetos, 0 recogidos">
+                        <svg viewBox="0 0 48 48" aria-hidden="true">
+                            <circle
+                                class="ring-track"
+                                cx="24"
+                                cy="24"
+                                r="22"></circle>
+                            <circle
+                                class="ring-value"
+                                id="progress-arc"
+                                cx="24"
+                                cy="24"
+                                r="22"></circle>
+                        </svg>
+                        <span class="pct" id="progress-pct">0%</span>
+                    </div>
+                </div>
+            </header>
+            <div id="world"></div>
+            <footer class="hud">
+                <div class="toast">
+                    <img id="toast-icon" alt="" hidden />
+                    <p class="name" id="toast-name"></p>
+                </div>
+                <div class="hud-actions">
+                    <button
+                        class="btn ghost icon-btn"
+                        id="mute"
+                        type="button"
+                        aria-label="Activar sonido"
+                        title="Activar sonido">
+                        <svg
+                            viewBox="0 0 24 24"
+                            width="18"
+                            height="18"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="1.8"
+                            aria-hidden="true">
+                            <path d="M4 10h3l4-3v10l-4-3H4z"></path>
+                            <g class="icon-off">
+                                <path d="M16 9l5 6M21 9l-5 6"></path>
+                            </g>
+                            <g class="icon-on">
+                                <path d="M16 9.5a3.5 3.5 0 0 1 0 5"></path>
+                                <path d="M18.2 7.2a6.5 6.5 0 0 1 0 9.6"></path>
+                            </g>
+                        </svg>
+                    </button>
+                    <button class="btn" id="pause" type="button">Pausa</button>
+                    <button class="btn" id="restart" type="button" disabled>
+                        Reiniciar
+                    </button>
+                </div>
+            </footer>
         </div>
-      </div>
-      <div class="counters">
-          <div class="counter">
-            <img src="assets/objetos/puzzle.png" alt="">
-            <span class="n" id="n-knowledge">00</span>
-            <span class="l">Conocimientos</span>
-          </div>
-          <div class="counter">
-            <img src="assets/objetos/skill.png" alt="">
-            <span class="n" id="n-skill">00</span>
-            <span class="l">Habilidades</span>
-          </div>
-          <div class="counter">
-            <img src="assets/objetos/technologies.png" alt="">
-            <span class="n" id="n-tech">00</span>
-            <span class="l">Tecnologías</span>
-          </div>
-          <div class="progress-ring" id="progress-ring" role="img" aria-label="0% de los objetos, 0 recogidos">
-            <svg viewBox="0 0 48 48" aria-hidden="true">
-              <circle class="ring-track" cx="24" cy="24" r="22"></circle>
-              <circle class="ring-value" id="progress-arc" cx="24" cy="24" r="22"></circle>
-            </svg>
-            <span class="pct" id="progress-pct">0%</span>
-          </div>
+        <div id="overlay" class="on">
+            <div class="card">
+                <button
+                    class="overlay-close"
+                    id="overlay-close"
+                    type="button"
+                    hidden
+                    aria-label="Cerrar">
+                    <svg
+                        viewBox="0 0 16 16"
+                        width="14"
+                        height="14"
+                        aria-hidden="true">
+                        <path
+                            d="M3.5 3.5l9 9M12.5 3.5l-9 9"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="1.8"></path>
+                    </svg>
+                </button>
+                <div class="card-body">
+                    <p class="kicker" id="overlay-kicker" hidden></p>
+                    <div id="overlay-hero" hidden>
+                        <img src="assets/meta/avatar_meta.png" alt="" />
+                    </div>
+                    <h2 id="overlay-title" hidden></h2>
+                    <p id="overlay-copy">
+                        Recorre las diferentes etapas y obtén conocimientos,
+                        habilidades y tecnologías. ¡Ojo!, cuidado con los
+                        obstáculos, tienes 3 vidas.
+                    </p>
+                    <div id="intro">
+                        <section class="intro-block">
+                            <ul class="intro-list intro-items">
+                                <li class="intro-item">
+                                    <img
+                                        src="assets/objetos/puzzle.png"
+                                        alt="" />
+                                    <span class="intro-label"
+                                        >Conocimientos</span
+                                    >
+                                </li>
+                                <li class="intro-item">
+                                    <img
+                                        src="assets/objetos/skill.png"
+                                        alt="" />
+                                    <span class="intro-label">Habilidades</span>
+                                </li>
+                                <li class="intro-item">
+                                    <img
+                                        src="assets/objetos/technologies.png"
+                                        alt="" />
+                                    <span class="intro-label">Tecnologías</span>
+                                </li>
+                            </ul>
+                        </section>
+                        <section class="intro-block">
+                            <ul class="intro-list intro-controls">
+                                <li class="intro-control">
+                                    <span
+                                        class="pose pose-duck"
+                                        role="img"
+                                        aria-label="Agacharse"></span>
+                                    <span class="control-name">Agacharse</span>
+                                    <span class="control-line"
+                                        >Ordenador: flecha abajo</span
+                                    >
+                                    <span class="control-line"
+                                        >Móvil: deslizar el dedo hacia
+                                        abajo</span
+                                    >
+                                </li>
+                                <li class="intro-control">
+                                    <span
+                                        class="pose pose-jump"
+                                        role="img"
+                                        aria-label="Saltar"></span>
+                                    <span class="control-name">Saltar</span>
+                                    <span class="control-line"
+                                        >Ordenador: espacio</span
+                                    >
+                                    <span class="control-line"
+                                        >Móvil: un toque</span
+                                    >
+                                </li>
+                            </ul>
+                        </section>
+                    </div>
+                    <div id="summary" hidden></div>
+                </div>
+                <div class="card-actions">
+                    <button class="btn" id="start" type="button">
+                        Empezar
+                    </button>
+                    <button
+                        class="btn ghost"
+                        id="keep-playing"
+                        type="button"
+                        hidden>
+                        Quiero seguir en esta partida
+                    </button>
+                    <div id="dead-actions" hidden>
+                        <button class="link-btn" id="retry" type="button">
+                            Reintentar
+                        </button>
+                        <button class="link-btn" id="score" type="button">
+                            Ver lo que he recogido
+                        </button>
+                    </div>
+                </div>
+            </div>
         </div>
-    </header>
-    <div id="world"></div>
-    <footer class="hud">
-      <div class="toast">
-        <img id="toast-icon" alt="" hidden>
-        <p class="name" id="toast-name"></p>
-      </div>
-      <div class="hud-actions">
-        <button class="btn ghost icon-btn" id="mute" type="button" aria-label="Activar sonido" title="Activar sonido">
-          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-            <path d="M4 10h3l4-3v10l-4-3H4z"></path>
-            <g class="icon-off">
-              <path d="M16 9l5 6M21 9l-5 6"></path>
-            </g>
-            <g class="icon-on">
-              <path d="M16 9.5a3.5 3.5 0 0 1 0 5"></path>
-              <path d="M18.2 7.2a6.5 6.5 0 0 1 0 9.6"></path>
-            </g>
-          </svg>
-        </button>
-        <button class="btn" id="pause" type="button">Pausa</button>
-        <button class="btn" id="restart" type="button" disabled>Reiniciar</button>
-      </div>
-    </footer>
-  </div>
-  <div id="overlay" class="on">
-    <div class="card">
-      <div class="card-body">
-        <p class="kicker" id="overlay-kicker" hidden></p>
-        <div id="overlay-hero" hidden>
-          <img src="assets/meta/avatar_meta.png" alt="">
-        </div>
-        <h2 id="overlay-title" hidden></h2>
-        <p id="overlay-copy">Recorre las diferentes etapas y obtén conocimientos, habilidades y tecnologías. ¡Ojo!, cuidado con los obstáculos, tienes 3 vidas.</p>
-        <div id="intro">
-          <section class="intro-block">
-            <ul class="intro-list intro-items">
-              <li class="intro-item">
-                <img src="assets/objetos/puzzle.png" alt="">
-                <span class="intro-label">Conocimientos</span>
-              </li>
-              <li class="intro-item">
-                <img src="assets/objetos/skill.png" alt="">
-                <span class="intro-label">Habilidades</span>
-              </li>
-              <li class="intro-item">
-                <img src="assets/objetos/technologies.png" alt="">
-                <span class="intro-label">Tecnologías</span>
-              </li>
-            </ul>
-          </section>
-          <section class="intro-block">
-            <ul class="intro-list intro-controls">
-              <li class="intro-control">
-                <span class="pose pose-duck" role="img" aria-label="Agacharse"></span>
-                <span class="control-name">Agacharse</span>
-                <span class="control-line">Ordenador: flecha abajo</span>
-                <span class="control-line">Móvil: deslizar el dedo hacia abajo</span>
-              </li>
-              <li class="intro-control">
-                <span class="pose pose-jump" role="img" aria-label="Saltar"></span>
-                <span class="control-name">Saltar</span>
-                <span class="control-line">Ordenador: espacio</span>
-                <span class="control-line">Móvil: un toque</span>
-              </li>
-            </ul>
-          </section>
-          
-        </div>
-        <div id="summary" hidden></div>
-      </div>
-      <div class="card-actions">
-        <button class="btn" id="start" type="button">Empezar</button>
-        <button class="btn ghost" id="score" type="button" hidden>Ver mi puntuación</button>
-      </div>
-    </div>
-  </div>
-  <script>
-    const ICONS = {
-      knowledge: "assets/objetos/puzzle.png",
-      skill: "assets/objetos/skill.png",
-      tech: "assets/objetos/technologies.png"
-    };
+        <script>
+            const ICONS = {
+                knowledge: "assets/objetos/puzzle.png",
+                skill: "assets/objetos/skill.png",
+                tech: "assets/objetos/technologies.png",
+            };
 
-    const POSES = {
-      run1: "assets/avatar/andar_1.png",
-      run2: "assets/avatar/andar_2.png",
-      duck: "assets/avatar/agachar.png",
-      dead: "assets/avatar/muerto.png",
-      jump: "assets/avatar/saltar.png"
-    };
+            const POSES = {
+                run1: "assets/avatar/andar_1.png",
+                run2: "assets/avatar/andar_2.png",
+                duck: "assets/avatar/agachar.png",
+                dead: "assets/avatar/muerto.png",
+                jump: "assets/avatar/saltar.png",
+            };
 
-    function holdFor(name) {
-      const words = name.replace(/[.,]/g, " ").trim().split(/\s+/).filter(Boolean).length;
-      if (words >= 7) return 3.6;
-      if (words >= 6) return 3.3;
-      if (words >= 4) return 2.6;
-      return 2.2;
-    }
+            const GHOST = [
+                "assets/avatar/fantasma1.png",
+                "assets/avatar/fantasma2.png",
+            ];
 
-    function item(type, name) {
-      return { type, name: name.trim().replace(/\.$/, ""), hold: holdFor(name) };
-    }
+            function holdFor(name) {
+                const words = name
+                    .replace(/[.,]/g, " ")
+                    .trim()
+                    .split(/\s+/)
+                    .filter(Boolean).length;
+                // 1 s para fijarse en el aviso + 0,3 s por palabra; entre 2 y 3,7 s.
+                return Math.min(3.7, Math.max(2, 1 + words * 0.3));
+            }
 
-    const STAGES = [
-      {
-        name: "1/8 Publicidad y Turismo",
-        bg: "assets/escenarios/1_publicidad_turismo.png",
-        ground: 0.247,
-        min: 16,
-        jump: "assets/obstaculos/1_saltar_libros.png",
-        duck: "assets/obstaculos/1_esquivar_avion.png",
-        items: [
-          item("skill", "Creatividad"),
-          item("skill", "Trabajo en equipo"),
-          item("knowledge", "Marketing e investigación de mercados"),
-          item("knowledge", "Estrategias de comunicación"),
-          item("knowledge", "Identidad de marca")
-        ]
-      },
-      {
-        name: "2/8 Recepción de hotel",
-        bg: "assets/escenarios/2_hotel.png",
-        ground: 0.249,
-        min: 10,
-        jump: "assets/obstaculos/2_saltar_maleta.png",
-        duck: "assets/obstaculos/2_esquivar_avion.png",
-        items: [item("skill", "Orientación al cliente")]
-      },
-      {
-        name: "3/8 FREAAE",
-        bg: "assets/escenarios/3_freaae.png",
-        ground: 0.227,
-        min: 12,
-        jump: "assets/obstaculos/3_saltar_cavaletti.png",
-        duck: "assets/obstaculos/3_esquivar_tejado.png",
-        items: [
-          item("knowledge", "Comunicación institucional y notas de prensa"),
-          item("knowledge", "Identidad corporativa y manual de marca")
-        ]
-      },
-      {
-        name: "4/8 Oficina turística",
-        bg: "assets/escenarios/4_oficina_turistica.png",
-        ground: 0.238,
-        min: 14,
-        jump: "assets/obstaculos/4_saltar_llaves.png",
-        duck: "assets/obstaculos/4_esquivar_gaviota.png",
-        items: [
-          item("tech", "WIX"),
-          item("skill", "Resolución de problemas"),
-          item("skill", "Gestión del tiempo"),
-          item("knowledge", "Creación de web destinado a alquiler"),
-          item("knowledge", "Creación y gestión de contenidos"),
-          item("knowledge", "Diseño y redacción publicitaria")
-        ]
-      },
-      {
-        name: "5/8 Máster full stack",
-        bg: "assets/escenarios/5_cei.png",
-        ground: 0.224,
-        min: 20,
-        jump: "assets/obstaculos/5_saltar_code.png",
-        duck: "assets/obstaculos/5_esquivar_error.png",
-        items: [
-          item("tech", "Visual Studio Code, GitHub y Terminal"),
-          item("tech", "JavaScript y React"),
-          item("tech", "MySQL"),
-          item("tech", "HTML, CSS, SASS, Tailwind CSS, Bootstrap"),
-          item("skill", "Pensamiento lógico"),
-          item("skill", "Aprendizaje autónomo"),
-          item("knowledge", "Integraciones APIs"),
-          item("knowledge", "Desarrollo frontend y maquetación"),
-          item("knowledge", "Desarrollo backend")
-        ]
-      },
-      {
-        name: "6/8Cine",
-        bg: "assets/escenarios/6_cine.png",
-        ground: 0.227,
-        min: 8,
-        jump: "assets/obstaculos/6_saltar_palomitas.png",
-        duck: "assets/obstaculos/6_esquivar_et.png",
-        items: [item("skill", "Agilidad y gestión del estrés")]
-      },
-      {
-        name: "7/8 Diseño UX",
-        bg: "assets/escenarios/7_google_ux.png",
-        ground: 0.211,
-        min: 18,
-        jump: "assets/obstaculos/7_saltar_prototipo.png",
-        duck: "assets/obstaculos/7_esquivar_cardSorting.png",
-        items: [
-          item("tech", "Figma"),
-          item("tech", "Wordpress"),
-          item("skill", "Empatía"),
-          item("knowledge", "Diseño centrado en usuarios"),
-          item("knowledge", "Accesibilidad"),
-          item("knowledge", "Design Thinking"),
-          item("knowledge", "Investigación de usuarios y pruebas de usabilidad"),
-          item("knowledge", "Arquitectura de la información y diseño de interacción"),
-          item("knowledge", "Wireframes y prototipado")
-        ]
-      },
-      {
-        name: "8/8 Diseñadora web",
-        bg: "assets/escenarios/8_labs.png",
-        ground: 0.211,
-        min: 22,
-        jump: "assets/obstaculos/8_saltar_carritoCompra.png",
-        duck: "assets/obstaculos/8_esquivar_menu.png",
-        items: [
-          item("tech", "Shopify"),
-          item("tech", "Chat GPT, Cursor y Codex"),
-          item("tech", "PrestaShop"),
-          item("tech", "Webflow"),
-          item("skill", "Autonomía y gestión de proyectos"),
-          item("skill", "Creatividad y orientación al detalle"),
-          item("skill", "Aprendizaje continuo y adaptación"),
-          item("skill", "Pensamiento analítico y resolución de problemas"),
-          item("skill", "Iniciativa"),
-          item("knowledge", "Ecommerce y ecosistema de Shopify"),
-          item("knowledge", "Gestión y estructuración de catálogos de moda"),
-          item("knowledge", "Migración, sincronización de datos e integraciones"),
-          item("knowledge", "Automatización e IA aplicada"),
-          item("knowledge", "Auditoria, usabilidad y control de calidad de la web")
-        ]
-      }
-    ];
+            function item(type, name) {
+                return {
+                    type,
+                    name: name.trim().replace(/\.$/, ""),
+                    hold: holdFor(name),
+                };
+            }
 
-    const GROUND = 0.247;
+            const STAGES = [
+                {
+                    name: "1/8 Publicidad y Turismo",
+                    bg: "assets/escenarios/1_publicidad_turismo.png",
+                    ground: 0.247,
+                    min: 16,
+                    jump: "assets/obstaculos/1_saltar_libros.png",
+                    duck: "assets/obstaculos/1_esquivar_avion.png",
+                    items: [
+                        item("skill", "Creatividad"),
+                        item("skill", "Trabajo en equipo"),
+                        item("knowledge", "Investigación de mercados"),
+                        item("knowledge", "Estrategias de comunicación"),
+                        item("knowledge", "Identidad de marca"),
+                    ],
+                },
+                {
+                    name: "2/8 Recepción de hotel",
+                    bg: "assets/escenarios/2_hotel.png",
+                    ground: 0.249,
+                    min: 10,
+                    jump: "assets/obstaculos/2_saltar_maleta.png",
+                    duck: "assets/obstaculos/2_esquivar_avion.png",
+                    items: [item("skill", "Orientación al cliente")],
+                },
+                {
+                    name: "3/8 FREAAE",
+                    bg: "assets/escenarios/3_freaae.png",
+                    ground: 0.227,
+                    min: 12,
+                    jump: "assets/obstaculos/3_saltar_cavaletti.png",
+                    duck: "assets/obstaculos/3_esquivar_tejado.png",
+                    items: [
+                        item("knowledge", "Comunicación institucional"),
+                        item("knowledge", "Identidad corporativa"),
+                    ],
+                },
+                {
+                    name: "4/8 Oficina turística",
+                    bg: "assets/escenarios/4_oficina_turistica.png",
+                    ground: 0.238,
+                    min: 14,
+                    jump: "assets/obstaculos/4_saltar_llaves.png",
+                    duck: "assets/obstaculos/4_esquivar_gaviota.png",
+                    items: [
+                        item("tech", "Wix"),
+                        item("skill", "Resolución de problemas"),
+                        item("skill", "Gestión del tiempo"),
+                        item("knowledge", "Web de reservas"),
+                        item("knowledge", "Gestión de contenidos"),
+                        item("knowledge", "Diseño y redacción publicitaria"),
+                    ],
+                },
+                {
+                    name: "5/8 Máster full stack",
+                    bg: "assets/escenarios/5_cei.png",
+                    ground: 0.224,
+                    min: 20,
+                    jump: "assets/obstaculos/5_saltar_code.png",
+                    duck: "assets/obstaculos/5_esquivar_error.png",
+                    items: [
+                        item("tech", "VS Code, GitHub y Terminal"),
+                        item("tech", "JavaScript y React"),
+                        item("tech", "MySQL"),
+                        item("tech", "HTML, CSS, Sass, Tailwind, Bootstrap"),
+                        item("skill", "Pensamiento lógico"),
+                        item("skill", "Aprendizaje autónomo"),
+                        item("knowledge", "Integraciones APIs"),
+                        item("knowledge", "Desarrollo frontend y maquetación"),
+                        item("knowledge", "Desarrollo backend"),
+                    ],
+                },
+                {
+                    name: "6/8 Cine",
+                    bg: "assets/escenarios/6_cine.png",
+                    ground: 0.227,
+                    min: 8,
+                    jump: "assets/obstaculos/6_saltar_palomitas.png",
+                    duck: "assets/obstaculos/6_esquivar_et.png",
+                    items: [item("skill", "Agilidad y gestión del estrés")],
+                },
+                {
+                    name: "7/8 Diseño UX",
+                    bg: "assets/escenarios/7_google_ux.png",
+                    ground: 0.211,
+                    min: 18,
+                    jump: "assets/obstaculos/7_saltar_prototipo.png",
+                    duck: "assets/obstaculos/7_esquivar_cardSorting.png",
+                    items: [
+                        item("tech", "Figma"),
+                        item("tech", "WordPress"),
+                        item("skill", "Empatía"),
+                        item("knowledge", "Diseño centrado en usuarios"),
+                        item("knowledge", "Accesibilidad"),
+                        item("knowledge", "Design Thinking"),
+                        item(
+                            "knowledge",
+                            "Investigación y pruebas con usuarios",
+                        ),
+                        item(
+                            "knowledge",
+                            "Arquitectura de información e interacción",
+                        ),
+                        item("knowledge", "Wireframes y prototipado"),
+                    ],
+                },
+                {
+                    name: "8/8 Diseñadora web",
+                    bg: "assets/escenarios/8_labs.png",
+                    ground: 0.211,
+                    min: 22,
+                    jump: "assets/obstaculos/8_saltar_carritoCompra.png",
+                    duck: "assets/obstaculos/8_esquivar_menu.png",
+                    items: [
+                        item("tech", "Shopify"),
+                        item("tech", "ChatGPT, Cursor y Codex"),
+                        item("tech", "PrestaShop"),
+                        item("tech", "Webflow"),
+                        item("skill", "Gestión de proyectos"),
+                        item("skill", "Atención al detalle"),
+                        item("skill", "Aprendizaje continuo y adaptación"),
+                        item("skill", "Pensamiento analítico"),
+                        item("skill", "Iniciativa"),
+                        item("knowledge", "Ecommerce con Shopify"),
+                        item("knowledge", "Catálogos de moda"),
+                        item("knowledge", "Migración e integración de datos"),
+                        item("knowledge", "Automatización e IA aplicada"),
+                        item("knowledge", "Auditoría y control de calidad web"),
+                    ],
+                },
+            ];
 
-    function buildSchedule() {
-      let cursor = 0;
-      const events = [];
-      const lanes = ["high", "run", "low"];
-      STAGES.forEach((stage, stageIndex) => {
-        stage.start = cursor;
-        stage.speed = Math.min(340, 190 + (stage.items.length + 1) * 10);
-        const gap = (pixels) => Math.max(1.2, pixels / stage.speed);
-        const approach = gap(300);
-        let t = cursor + (stageIndex === 0 ? 3 : gap(320));
-        let nextEarliest = cursor;
-        let obstacle = "jump";
-        stage.items.forEach((entry, index) => {
-          const lane = lanes[index % 3];
-          const itemMeet = Math.max(t + approach, nextEarliest);
-          const obsMeet = itemMeet - approach;
-          events.push({ meet: obsMeet, kind: obstacle, stageIndex });
-          events.push({
-            meet: itemMeet,
-            kind: "item",
-            lane,
-            stageIndex,
-            type: entry.type,
-            name: entry.name
-          });
-          const after = Math.max(gap(280), entry.hold);
-          t = itemMeet + after;
-          nextEarliest = itemMeet + entry.hold;
-          obstacle = obstacle === "jump" ? "duck" : "jump";
-        });
-        events.push({ meet: t, kind: obstacle, stageIndex });
-        stage.end = t + gap(320);
-        cursor = stage.end;
-      });
-      const last = STAGES[STAGES.length - 1];
-      const finishIn = Math.max(2.2, 640 / last.speed);
-      const meet = cursor + finishIn;
-      events.push({ meet, kind: "meta", stageIndex: STAGES.length - 1 });
-      last.end = meet;
-      events.sort((a, b) => a.meet - b.meet);
-      return { events, duration: meet };
-    }
+            const GROUND = 0.247;
+            const GAME_SPEED = 220;
+            const DUCK_MIN = 1;
+            const STAGE_PAD = 1;
+            // Tamaño de avatar de referencia: con él, la velocidad y el salto tienen sus valores base.
+            const REF_SIZE = 190;
+            // Duración de un salto en el aire (s).
+            const JUMP_TIME = 0.7;
+            // Etapas 1/8, 4/8, 5/8, 7/8 y 8/8: un obstáculo por cada dos objetos y objetos más juntos.
+            const FAST_STAGES = new Set([0, 3, 4, 6, 7]);
 
-    const schedule = buildSchedule();
-    const assetVersion = Date.now();
-    function asset(src) {
-      return `${src}?v=${assetVersion}`;
-    }
-    document.querySelectorAll("img[src^='assets/']").forEach((img) => {
-      img.src = asset(img.getAttribute("src"));
-    });
-    const world = document.getElementById("world");
-    const strip = document.createElement("div");
-    strip.id = "strip";
-    STAGES.forEach((stage) => {
-      const panel = document.createElement("div");
-      panel.className = "bg-panel";
-      const image = document.createElement("div");
-      image.className = "bg-img";
-      image.style.backgroundImage = `url("${asset(stage.bg)}")`;
-      panel.appendChild(image);
-      strip.appendChild(panel);
-    });
-    world.appendChild(strip);
-    const runner = document.createElement("div");
-    runner.id = "runner";
-    runner.className = "actor";
-    world.appendChild(runner);
+            function buildSchedule() {
+                let cursor = 0;
+                const events = [];
+                const lanes = ["high", "run", "low"];
+                STAGES.forEach((stage, stageIndex) => {
+                    stage.start = cursor;
+                    // Misma velocidad en todas las etapas.
+                    stage.speed = GAME_SPEED;
+                    const gap = (pixels) => Math.max(1.2, pixels / stage.speed);
+                    // Tiempo entre pasar un obstáculo y llegar al objeto siguiente (1,2 s).
+                    const approach = gap(260);
+                    // Cambio de etapa: 1 s antes y después del límite (2 s entre el último obstáculo y el siguiente).
+                    let t = cursor + (stageIndex === 0 ? 2.5 : STAGE_PAD);
+                    let nextEarliest = cursor;
+                    let obstacle = "jump";
+                    const fewerObstacles = FAST_STAGES.has(stageIndex);
+                    stage.items.forEach((entry, index) => {
+                        // En las etapas largas los objetos van en parejas: un obstáculo y dos objetos seguidos
+                        // (nunca más de dos objetos sin un obstáculo de por medio).
+                        const withObstacle = !fewerObstacles || index % 2 === 0;
+                        // Para que no haya tramos sin hacer nada, los objetos sin obstáculo delante están en lo alto
+                        // (hay que saltar para cogerlos); el que va tras el obstáculo, a ras de suelo o a media altura.
+                        const lane = !fewerObstacles
+                            ? lanes[index % 3]
+                            : withObstacle
+                              ? index % 4 === 0
+                                  ? "run"
+                                  : "low"
+                              : "high";
+                        let itemMeet;
+                        if (withObstacle) {
+                            itemMeet = Math.max(t + approach, nextEarliest);
+                            events.push({
+                                meet: itemMeet - approach,
+                                kind: obstacle,
+                                stageIndex,
+                            });
+                            obstacle = obstacle === "jump" ? "duck" : "jump";
+                        } else {
+                            itemMeet = Math.max(t, nextEarliest);
+                        }
+                        events.push({
+                            meet: itemMeet,
+                            kind: "item",
+                            lane,
+                            stageIndex,
+                            type: entry.type,
+                            name: entry.name,
+                        });
+                        // En las etapas largas los objetos van más juntos (85 % del tiempo de lectura, mínimo 1,8 s).
+                        const hold = fewerObstacles
+                            ? Math.max(1.8, entry.hold * 0.85)
+                            : entry.hold;
+                        t = itemMeet + Math.max(gap(280), hold);
+                        nextEarliest = itemMeet + hold;
+                    });
+                    events.push({ meet: t, kind: obstacle, stageIndex });
+                    stage.end = t + STAGE_PAD;
+                    cursor = stage.end;
+                });
+                const last = STAGES[STAGES.length - 1];
+                // La meta llega 2 s después del último obstáculo, igual que un cambio de etapa.
+                const finishIn = STAGE_PAD;
+                const meet = cursor + finishIn;
+                events.push({
+                    meet,
+                    kind: "meta",
+                    stageIndex: STAGES.length - 1,
+                });
+                last.end = meet;
+                events.sort((a, b) => a.meet - b.meet);
+                return { events, duration: meet };
+            }
 
-    const boundsCache = new Map();
-    const images = new Map();
+            const schedule = buildSchedule();
+            const assetVersion = Date.now();
+            function asset(src) {
+                return `${src}?v=${assetVersion}`;
+            }
+            document.querySelectorAll("img[src^='assets/']").forEach((img) => {
+                img.src = asset(img.getAttribute("src"));
+            });
+            const world = document.getElementById("world");
+            const strip = document.createElement("div");
+            strip.id = "strip";
+            STAGES.forEach((stage) => {
+                const panel = document.createElement("div");
+                panel.className = "bg-panel";
+                const image = document.createElement("div");
+                image.className = "bg-img";
+                image.style.backgroundImage = `url("${asset(stage.bg)}")`;
+                panel.appendChild(image);
+                strip.appendChild(panel);
+            });
+            world.appendChild(strip);
+            const runner = document.createElement("div");
+            runner.id = "runner";
+            runner.className = "actor";
+            world.appendChild(runner);
+            const ghost = document.createElement("div");
+            ghost.id = "ghost";
+            ghost.hidden = true;
+            GHOST.forEach((src) => {
+                const img = document.createElement("img");
+                img.src = asset(src);
+                img.alt = "";
+                ghost.appendChild(img);
+            });
+            world.appendChild(ghost);
 
-    function loadImage(src) {
-      if (images.has(src)) return images.get(src);
-      const promise = new Promise((resolve, reject) => {
-        const img = new Image();
-        img.onload = () => resolve(img);
-        img.onerror = reject;
-        img.src = src;
-      });
-      images.set(src, promise);
-      return promise;
-    }
+            const boundsCache = new Map();
+            const images = new Map();
 
-    function measure(img) {
-      if (boundsCache.has(img.src)) return boundsCache.get(img.src);
-      const canvas = document.createElement("canvas");
-      canvas.width = img.naturalWidth;
-      canvas.height = img.naturalHeight;
-      const context = canvas.getContext("2d", { willReadFrequently: true });
-      context.drawImage(img, 0, 0);
-      const data = context.getImageData(0, 0, canvas.width, canvas.height).data;
-      let minX = canvas.width;
-      let minY = canvas.height;
-      let maxX = 0;
-      let maxY = 0;
-      for (let y = 0; y < canvas.height; y += 2) {
-        for (let x = 0; x < canvas.width; x += 2) {
-          if (data[(y * canvas.width + x) * 4 + 3] > 28) {
-            if (x < minX) minX = x;
-            if (x > maxX) maxX = x;
-            if (y < minY) minY = y;
-            if (y > maxY) maxY = y;
-          }
-        }
-      }
-      const box = { minX, minY, maxX, maxY, w: canvas.width, h: canvas.height };
-      boundsCache.set(img.src, box);
-      return box;
-    }
+            function loadImage(src) {
+                if (images.has(src)) return images.get(src);
+                const promise = new Promise((resolve, reject) => {
+                    const img = new Image();
+                    img.onload = () => resolve(img);
+                    img.onerror = reject;
+                    img.src = src;
+                });
+                images.set(src, promise);
+                return promise;
+            }
 
-    const state = {
-      mode: "ready",
-      time: 0,
-      last: 0,
-      lives: 3,
-      invuln: 0,
-      jumpY: 0,
-      vy: 0,
-      duck: false,
-      wantDuck: false,
-      audio: false,
-      counts: { knowledge: 0, skill: 0, tech: 0 },
-      speed: 300,
-      gravity: 2600,
-      frame: 0,
-      entities: []
-    };
+            function measure(img) {
+                if (boundsCache.has(img.src)) return boundsCache.get(img.src);
+                const canvas = document.createElement("canvas");
+                canvas.width = img.naturalWidth;
+                canvas.height = img.naturalHeight;
+                const context = canvas.getContext("2d", {
+                    willReadFrequently: true,
+                });
+                context.drawImage(img, 0, 0);
+                const data = context.getImageData(
+                    0,
+                    0,
+                    canvas.width,
+                    canvas.height,
+                ).data;
+                let minX = canvas.width;
+                let minY = canvas.height;
+                let maxX = 0;
+                let maxY = 0;
+                for (let y = 0; y < canvas.height; y += 2) {
+                    for (let x = 0; x < canvas.width; x += 2) {
+                        if (data[(y * canvas.width + x) * 4 + 3] > 28) {
+                            if (x < minX) minX = x;
+                            if (x > maxX) maxX = x;
+                            if (y < minY) minY = y;
+                            if (y > maxY) maxY = y;
+                        }
+                    }
+                }
+                const box = {
+                    minX,
+                    minY,
+                    maxX,
+                    maxY,
+                    w: canvas.width,
+                    h: canvas.height,
+                };
+                boundsCache.set(img.src, box);
+                return box;
+            }
 
-    let audioCtx = null;
+            const state = {
+                mode: "ready",
+                time: 0,
+                last: 0,
+                lives: 3,
+                ghost: false,
+                ghostSink: 0,
+                invuln: 0,
+                jumpY: 0,
+                vy: 0,
+                duck: false,
+                duckUntil: 0,
+                wantDuck: false,
+                audio: false,
+                counts: { knowledge: 0, skill: 0, tech: 0 },
+                speed: 300,
+                gravity: 2600,
+                frame: 0,
+                entities: [],
+            };
 
-    function beep(freq, dur) {
-      if (!state.audio) return;
-      if (!audioCtx) audioCtx = new AudioContext();
-      if (audioCtx.state === "suspended") audioCtx.resume();
-      const osc = audioCtx.createOscillator();
-      const gain = audioCtx.createGain();
-      osc.type = "square";
-      osc.frequency.value = freq;
-      gain.gain.value = 0.04;
-      osc.connect(gain);
-      gain.connect(audioCtx.destination);
-      osc.start();
-      gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
-      osc.stop(audioCtx.currentTime + dur);
-    }
+            // Sonidos generados con Web Audio (sin archivos): estilo 8 bits, con volumen general,
+            // limitador, inicio/final suaves y una variante etérea para el modo fantasma.
+            const sfx = (() => {
+                let ctx = null;
+                let master = null;
+                let echoIn = null;
+                let noiseBuffer = null;
+                const NOTE = {
+                    G3: 196, C4: 262, E4: 330, G4: 392, C5: 523, E5: 659,
+                    G5: 784, A5: 880, C6: 1047, E6: 1319,
+                };
 
-    function pad(n) {
-      return String(n).padStart(2, "0");
-    }
+                function init() {
+                    if (!ctx) {
+                        ctx = new AudioContext();
+                        const limiter = ctx.createDynamicsCompressor();
+                        limiter.threshold.value = -16;
+                        limiter.ratio.value = 8;
+                        master = ctx.createGain();
+                        master.gain.value = 0.55;
+                        master.connect(limiter);
+                        limiter.connect(ctx.destination);
+                        // Eco para los sonidos del fantasma.
+                        echoIn = ctx.createGain();
+                        const delay = ctx.createDelay();
+                        delay.delayTime.value = 0.13;
+                        const feedback = ctx.createGain();
+                        feedback.gain.value = 0.32;
+                        const wet = ctx.createGain();
+                        wet.gain.value = 0.45;
+                        echoIn.connect(master);
+                        echoIn.connect(delay);
+                        delay.connect(feedback);
+                        feedback.connect(delay);
+                        delay.connect(wet);
+                        wet.connect(master);
+                        noiseBuffer = ctx.createBuffer(1, ctx.sampleRate * 0.6, ctx.sampleRate);
+                        const data = noiseBuffer.getChannelData(0);
+                        for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+                    }
+                    if (ctx.state === "suspended") ctx.resume();
+                    return ctx;
+                }
 
-    function distanceUntil(time) {
-      let dist = 0;
-      let cursor = 0;
-      for (const stage of STAGES) {
-        const end = Math.min(time, stage.end);
-        if (end > cursor) dist += (end - cursor) * stage.speed;
-        if (time <= stage.end) break;
-        cursor = stage.end;
-      }
-      return dist;
-    }
+                // Envolvente sin chasquidos: sube en 6 ms y se apaga de forma exponencial.
+                function envelope(gain, t, vol, dur) {
+                    gain.gain.setValueAtTime(0.0001, t);
+                    gain.gain.exponentialRampToValueAtTime(vol, t + 0.006);
+                    gain.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+                }
 
-    function stageAt(time) {
-      return STAGES.find((stage) => time >= stage.start && time < stage.end) || STAGES[STAGES.length - 1];
-    }
+                function tone({ type = "square", from, to = from, at = 0, dur, vol = 0.1, vibrato = 0, echo = false, vary = true }) {
+                    const c = init();
+                    const t = c.currentTime + at;
+                    // Variación mínima de tono para que no canse oír siempre lo mismo.
+                    const k = vary ? 1 + (Math.random() * 0.06 - 0.03) : 1;
+                    const osc = c.createOscillator();
+                    const gain = c.createGain();
+                    osc.type = type;
+                    osc.frequency.setValueAtTime(from * k, t);
+                    if (to !== from) osc.frequency.exponentialRampToValueAtTime(to * k, t + dur);
+                    if (vibrato) {
+                        const lfo = c.createOscillator();
+                        const depth = c.createGain();
+                        lfo.frequency.value = 6;
+                        depth.gain.value = from * vibrato;
+                        lfo.connect(depth);
+                        depth.connect(osc.frequency);
+                        lfo.start(t);
+                        lfo.stop(t + dur + 0.05);
+                    }
+                    envelope(gain, t, vol, dur);
+                    osc.connect(gain);
+                    gain.connect(echo ? echoIn : master);
+                    osc.start(t);
+                    osc.stop(t + dur + 0.05);
+                }
 
-    function worldSize() {
-      return { w: world.clientWidth, h: world.clientHeight };
-    }
+                function noise({ at = 0, dur, vol = 0.1, filter = "lowpass", from = 1200, to = from, echo = false }) {
+                    const c = init();
+                    const t = c.currentTime + at;
+                    const src = c.createBufferSource();
+                    src.buffer = noiseBuffer;
+                    const biquad = c.createBiquadFilter();
+                    biquad.type = filter;
+                    biquad.frequency.setValueAtTime(from, t);
+                    if (to !== from) biquad.frequency.exponentialRampToValueAtTime(to, t + dur);
+                    const gain = c.createGain();
+                    envelope(gain, t, vol, dur);
+                    src.connect(biquad);
+                    biquad.connect(gain);
+                    gain.connect(echo ? echoIn : master);
+                    src.start(t);
+                    src.stop(t + dur + 0.05);
+                }
 
-    function runnerSize(h) {
-      return Math.max(120, Math.min(230, h * 0.38));
-    }
+                function melody(notes, step, opts) {
+                    notes.forEach((freq, i) => tone({ from: freq, at: i * step, dur: step * 1.1, vary: false, ...opts }));
+                }
 
-    function contentRect(box, left, bottom, width, height, inset) {
-      const sx = width / box.w;
-      const sy = height / box.h;
-      const x1 = left + box.minX * sx;
-      const x2 = left + box.maxX * sx;
-      const yTop = bottom + (box.h - box.minY) * sy;
-      const yBot = bottom + (box.h - box.maxY) * sy;
-      const shrinkX = (x2 - x1) * inset;
-      const shrinkY = (yTop - yBot) * inset;
-      return {
-        x1: x1 + shrinkX,
-        x2: x2 - shrinkX,
-        y1: yBot + shrinkY,
-        y2: yTop - shrinkY
-      };
-    }
+                const on = () => state.audio;
+                // Dos notas que suben, distintas según el tipo de objeto.
+                const PICKUP = {
+                    knowledge: [NOTE.C5, NOTE.E5],
+                    skill: [NOTE.E5, NOTE.G5],
+                    tech: [NOTE.G5, NOTE.C6],
+                };
 
-    function overlaps(a, b) {
-      return a.x1 < b.x2 && a.x2 > b.x1 && a.y1 < b.y2 && a.y2 > b.y1;
-    }
+                return {
+                    jump() {
+                        if (!on()) return;
+                        if (state.ghost) tone({ type: "sine", from: 420, to: 840, dur: 0.18, vol: 0.09, echo: true });
+                        else tone({ from: 330, to: 700, dur: 0.12, vol: 0.06 });
+                    },
+                    duck() {
+                        if (!on()) return;
+                        noise({ dur: 0.14, vol: state.ghost ? 0.05 : 0.09, from: 1400, to: 300, echo: state.ghost });
+                    },
+                    collect(type) {
+                        if (!on()) return;
+                        const [a, b] = PICKUP[type] || PICKUP.knowledge;
+                        const opts = state.ghost
+                            ? { type: "triangle", vol: 0.1, echo: true }
+                            : { type: "square", vol: 0.06 };
+                        tone({ ...opts, from: a, dur: 0.07 });
+                        tone({ ...opts, from: b, at: 0.065, dur: 0.11 });
+                    },
+                    hit() {
+                        if (!on()) return;
+                        noise({ dur: 0.16, vol: 0.16, filter: "bandpass", from: 700, to: 250 });
+                        tone({ from: 220, to: 70, dur: 0.24, vol: 0.08 });
+                    },
+                    gameOver() {
+                        if (!on()) return;
+                        melody([NOTE.G4, NOTE.E4, NOTE.C4, NOTE.G3], 0.14, { at: 0.25, type: "square", vol: 0.06 });
+                    },
+                    stage() {
+                        if (!on()) return;
+                        const opts = state.ghost
+                            ? { type: "triangle", vol: 0.08, echo: true }
+                            : { type: "square", vol: 0.05 };
+                        melody([NOTE.C5, NOTE.E5, NOTE.G5], 0.08, opts);
+                    },
+                    ghostOn() {
+                        if (!on()) return;
+                        tone({ type: "sine", from: 330, to: 660, dur: 0.7, vol: 0.1, vibrato: 0.03, echo: true, vary: false });
+                        tone({ type: "sine", from: 495, to: 990, at: 0.18, dur: 0.6, vol: 0.06, vibrato: 0.03, echo: true, vary: false });
+                    },
+                    ghostPass() {
+                        if (!on()) return;
+                        noise({ dur: 0.3, vol: 0.05, filter: "bandpass", from: 1800, to: 500, echo: true });
+                    },
+                    win(ghost) {
+                        if (!on()) return;
+                        const opts = ghost
+                            ? { type: "triangle", vol: 0.09, echo: true, vibrato: 0.015 }
+                            : { type: "square", vol: 0.06 };
+                        melody([NOTE.C5, NOTE.E5, NOTE.G5, NOTE.C6], 0.11, opts);
+                        tone({ ...opts, from: NOTE.E6, at: 0.44, dur: 0.5, vary: false });
+                        tone({ ...opts, from: NOTE.C6, at: 0.44, dur: 0.5, vol: opts.vol * 0.7, vary: false });
+                    },
+                    toggle() {
+                        if (!on()) return;
+                        tone({ from: NOTE.A5, dur: 0.06, vol: 0.05, vary: false });
+                    },
+                    suspend() {
+                        if (ctx && ctx.state === "running") ctx.suspend();
+                    },
+                };
+            })();
 
-    function showOverlay(title, copy, button, kicker) {
-      const titleEl = document.getElementById("overlay-title");
-      titleEl.hidden = !title;
-      titleEl.textContent = title || "";
-      const text = document.getElementById("overlay-copy");
-      text.hidden = !copy;
-      text.textContent = copy || "";
-      document.getElementById("intro").hidden = true;
-      document.getElementById("overlay-hero").hidden = true;
-      document.querySelector("#overlay .card").classList.remove("celebrate");
-      const kickerEl = document.getElementById("overlay-kicker");
-      kickerEl.hidden = !kicker;
-      kickerEl.textContent = kicker || "";
-      if (kicker !== "Resumen") {
-        document.getElementById("summary").hidden = true;
-        document.querySelector("#overlay .card").classList.remove("wide");
-      }
-      document.getElementById("start").textContent = button;
-      document.getElementById("score").hidden = true;
-      document.getElementById("overlay").classList.add("on");
-    }
+            function pad(n) {
+                return String(n).padStart(2, "0");
+            }
 
-    function hideOverlay() {
-      document.getElementById("overlay").classList.remove("on");
-    }
+            function distanceUntil(time) {
+                let dist = 0;
+                let cursor = 0;
+                for (const stage of STAGES) {
+                    const end = Math.min(time, stage.end);
+                    if (end > cursor) dist += (end - cursor) * stage.speed;
+                    if (time <= stage.end) break;
+                    cursor = stage.end;
+                }
+                return dist;
+            }
 
-    function setLives() {
-      document.querySelectorAll("#lives .heart").forEach((icon, index) => {
-        icon.style.setProperty("--icon", `url("${asset(index < state.lives ? "assets/vidas/vida.png" : "assets/vidas/sin_vida.png")}")`);
-      });
-      document.getElementById("lives").setAttribute("aria-label", `${state.lives} vidas`);
-    }
+            function stageAt(time) {
+                return (
+                    STAGES.find(
+                        (stage) => time >= stage.start && time < stage.end,
+                    ) || STAGES[STAGES.length - 1]
+                );
+            }
 
-    const introCopy = document.getElementById("overlay-copy").textContent;
+            function stageLabel(name) {
+                const match = name.match(/^(\d+)\/(\d+)\s*(.*)$/);
+                return match
+                    ? `la etapa ${match[1]} de ${match[2]}: ${match[3]}`
+                    : name;
+            }
 
-    function showIntro() {
-      resetGame();
-      const titleEl = document.getElementById("overlay-title");
-      titleEl.hidden = true;
-      titleEl.textContent = "";
-      const text = document.getElementById("overlay-copy");
-      text.hidden = false;
-      text.textContent = introCopy;
-      document.getElementById("intro").hidden = false;
-      document.getElementById("overlay-hero").hidden = true;
-      const kickerEl = document.getElementById("overlay-kicker");
-      kickerEl.hidden = true;
-      kickerEl.textContent = "";
-      document.getElementById("summary").hidden = true;
-      document.querySelector("#overlay .card").classList.remove("wide", "celebrate");
-      document.getElementById("start").textContent = "Empezar";
-      document.getElementById("score").hidden = true;
-      document.getElementById("overlay").classList.add("on");
-      syncControls();
-    }
+            function worldSize() {
+                return { w: world.clientWidth, h: world.clientHeight };
+            }
 
-    function syncControls() {
-      document.getElementById("pause").disabled = state.mode !== "playing";
-      document.getElementById("restart").disabled = state.mode === "ready" || state.mode === "restart";
-    }
+            function runnerSize(h) {
+                return Math.max(120, Math.min(230, h * 0.38));
+            }
 
-    function setToast(entry) {
-      const icon = document.getElementById("toast-icon");
-      const name = document.getElementById("toast-name");
-      if (!entry) {
-        icon.hidden = true;
-        name.textContent = "";
-        return;
-      }
-      icon.hidden = false;
-      icon.src = asset(ICONS[entry.type]);
-      name.textContent = entry.name;
-    }
+            function contentRect(box, left, bottom, width, height, inset) {
+                const sx = width / box.w;
+                const sy = height / box.h;
+                const x1 = left + box.minX * sx;
+                const x2 = left + box.maxX * sx;
+                const yTop = bottom + (box.h - box.minY) * sy;
+                const yBot = bottom + (box.h - box.maxY) * sy;
+                const shrinkX = (x2 - x1) * inset;
+                const shrinkY = (yTop - yBot) * inset;
+                return {
+                    x1: x1 + shrinkX,
+                    x2: x2 - shrinkX,
+                    y1: yBot + shrinkY,
+                    y2: yTop - shrinkY,
+                };
+            }
 
-    const TOTAL_ITEMS = STAGES.reduce((sum, stage) => sum + stage.items.length, 0);
-    const RING_R = 22;
-    const RING_CIRC = 2 * Math.PI * RING_R;
+            function overlaps(a, b) {
+                return a.x1 < b.x2 && a.x2 > b.x1 && a.y1 < b.y2 && a.y2 > b.y1;
+            }
 
-    function updateCounters() {
-      document.getElementById("n-knowledge").textContent = pad(state.counts.knowledge);
-      document.getElementById("n-skill").textContent = pad(state.counts.skill);
-      document.getElementById("n-tech").textContent = pad(state.counts.tech);
-      const got = state.counts.knowledge + state.counts.skill + state.counts.tech;
-      const pct = TOTAL_ITEMS ? Math.round((got / TOTAL_ITEMS) * 100) : 0;
-      document.getElementById("progress-pct").textContent = `${pct}%`;
-      const arc = document.getElementById("progress-arc");
-      arc.style.strokeDasharray = String(RING_CIRC);
-      arc.style.strokeDashoffset = String(RING_CIRC * (1 - pct / 100));
-      document.getElementById("progress-ring").setAttribute("aria-label", `${pct}% de los objetos, ${got} de ${TOTAL_ITEMS}`);
-    }
+            function showOverlay(title, copy, button, kicker) {
+                const titleEl = document.getElementById("overlay-title");
+                titleEl.hidden = !title;
+                titleEl.textContent = title || "";
+                const text = document.getElementById("overlay-copy");
+                text.hidden = !copy;
+                text.textContent = copy || "";
+                document.getElementById("intro").hidden = true;
+                document.getElementById("overlay-hero").hidden = true;
+                document
+                    .querySelector("#overlay .card")
+                    .classList.remove("celebrate");
+                const kickerEl = document.getElementById("overlay-kicker");
+                kickerEl.hidden = !kicker;
+                kickerEl.textContent = kicker || "";
+                if (kicker !== "Resumen") {
+                    document.getElementById("summary").hidden = true;
+                    document
+                        .querySelector("#overlay .card")
+                        .classList.remove("wide");
+                }
+                document.getElementById("start").textContent = button;
+                document.getElementById("dead-actions").hidden = true;
+                setOverlayChrome(false, false);
+                document.getElementById("overlay").classList.add("on");
+            }
 
-    function setStageName(stage) {
-      document.getElementById("stage-name").textContent = stage.name;
-    }
+            function setOverlayChrome(close, keep) {
+                document.getElementById("overlay-close").hidden = !close;
+                document.getElementById("keep-playing").hidden = !keep;
+                document
+                    .querySelector("#overlay .card")
+                    .classList.toggle("has-close", close);
+            }
 
-    function resetGame() {
-      state.mode = "ready";
-      state.time = 0;
-      state.lives = 3;
-      state.invuln = 0;
-      state.jumpY = 0;
-      state.vy = 0;
-      state.duck = false;
-      state.wantDuck = false;
-      state.counts = { knowledge: 0, skill: 0, tech: 0 };
-      state.entities.forEach((entity) => entity.el.remove());
-      state.entities = schedule.events.map((event) => {
-        const el = document.createElement("img");
-        el.className = "ent";
-        el.alt = "";
-        const stage = STAGES[event.stageIndex];
-        if (event.kind === "item") el.src = asset(ICONS[event.type]);
-        else if (event.kind === "meta") el.src = asset("assets/meta/meta");
-        else el.src = asset(event.kind === "jump" ? stage.jump : stage.duck);
-        el.hidden = true;
-        world.appendChild(el);
-        return { ...event, el, done: false };
-      });
-      setLives();
-      updateCounters();
-      setToast(null);
-      setStageName(STAGES[0]);
-      syncControls();
-    }
+            function hideOverlay() {
+                document.getElementById("overlay").classList.remove("on");
+            }
 
-    function engage() {
-      if (state.mode !== "ready" && state.mode !== "hold") return;
-      state.mode = "playing";
-      state.last = 0;
-      hideOverlay();
-      syncControls();
-    }
+            function setLives() {
+                document
+                    .querySelectorAll("#lives .heart")
+                    .forEach((icon, index) => {
+                        icon.style.setProperty(
+                            "--icon",
+                            `url("${asset(index < state.lives ? "assets/vidas/vida.png" : "assets/vidas/sin_vida.png")}")`,
+                        );
+                    });
+                document
+                    .getElementById("lives")
+                    .setAttribute("aria-label", `${state.lives} vidas`);
+            }
 
-    function jump() {
-      if (state.mode === "ready" || state.mode === "hold") engage();
-      if (state.mode !== "playing") return;
-      if (state.jumpY > 1 || state.duck) return;
-      state.vy = Math.sqrt(2 * state.gravity * state.jumpApex);
-      state.jumpY = 0.1;
-      beep(520, 0.08);
-    }
+            const introCopy =
+                document.getElementById("overlay-copy").textContent;
 
-    function tick(now) {
-      if (!state.last) state.last = now;
-      const dt = Math.min(0.033, (now - state.last) / 1000);
-      state.last = now;
-      if (state.mode === "playing") {
-        state.time += dt;
-        state.invuln = Math.max(0, state.invuln - dt);
-        const onGround = state.jumpY <= 0;
-        state.duck = state.wantDuck && onGround;
-        if (!onGround) {
-          state.vy -= state.gravity * dt;
-          state.jumpY += state.vy * dt;
-          if (state.jumpY <= 0) {
-            state.jumpY = 0;
-            state.vy = 0;
-          }
-        }
-        if (state.time >= schedule.duration) win();
-      }
-      render();
-      requestAnimationFrame(tick);
-    }
+            function showIntro() {
+                resetGame();
+                const titleEl = document.getElementById("overlay-title");
+                titleEl.hidden = true;
+                titleEl.textContent = "";
+                const text = document.getElementById("overlay-copy");
+                text.hidden = false;
+                text.textContent = introCopy;
+                document.getElementById("intro").hidden = false;
+                document.getElementById("overlay-hero").hidden = true;
+                const kickerEl = document.getElementById("overlay-kicker");
+                kickerEl.hidden = true;
+                kickerEl.textContent = "";
+                document.getElementById("summary").hidden = true;
+                document
+                    .querySelector("#overlay .card")
+                    .classList.remove("wide", "celebrate");
+                document.getElementById("start").textContent = "Empezar";
+                document.getElementById("dead-actions").hidden = true;
+                setOverlayChrome(false, false);
+                document.getElementById("overlay").classList.add("on");
+                syncControls();
+            }
 
-    function playerPose() {
-      if (state.mode === "dead") return "dead";
-      if (state.jumpY > 2) return "jump";
-      if (state.duck) return "duck";
-      return state.frame % 2 === 0 ? "run1" : "run2";
-    }
+            function syncControls() {
+                document.getElementById("pause").disabled =
+                    state.mode !== "playing";
+                document.getElementById("restart").disabled =
+                    state.mode === "ready" || state.mode === "restart";
+            }
 
-    function render() {
-      const { w, h } = worldSize();
-      if (!w || !h) return;
-      const stage = stageAt(state.time);
-      if (world.dataset.stage !== stage.name) {
-        world.dataset.stage = stage.name;
-        setStageName(stage);
-      }
-      const ground = GROUND * h;
-      const stageIndex = STAGES.indexOf(stage);
-      STAGES.forEach((scene, index) => {
-        const panel = strip.children[index];
-        panel.hidden = index !== stageIndex;
-        if (index === stageIndex) {
-          panel.firstElementChild.style.bottom = `${(GROUND - scene.ground) * h}px`;
-        }
-      });
-      const size = runnerSize(h);
-      const poseKey = playerPose();
-      const poseImg = poseImages[poseKey];
-      const poseBox = boundsCache.get(poseImg.src);
-      if (!poseBox) return;
-      const feetPad = (poseBox.h - poseBox.maxY) / poseBox.h;
-      runner.style.width = `${size}px`;
-      runner.style.height = `${size}px`;
-      runner.style.left = "28px";
-      runner.style.bottom = `${ground - feetPad * size + state.jumpY}px`;
-      runner.style.backgroundImage = `url("${poseImg.src}")`;
-      runner.style.opacity = state.invuln > 0 && Math.floor(state.time * 12) % 2 === 0 ? "0.45" : "1";
-      if (state.mode === "playing" && state.jumpY === 0 && !state.duck) {
-        if (Math.floor(state.time * 8) !== state.frame) state.frame = Math.floor(state.time * 8);
-      }
+            function setToast(entry) {
+                const icon = document.getElementById("toast-icon");
+                const name = document.getElementById("toast-name");
+                if (!entry) {
+                    icon.hidden = true;
+                    name.textContent = "";
+                    return;
+                }
+                icon.hidden = false;
+                icon.src = asset(ICONS[entry.type]);
+                name.textContent = entry.name;
+            }
 
-      const playerRect = contentRect(
-        poseBox,
-        28,
-        ground - feetPad * size + state.jumpY,
-        size,
-        size,
-        state.duck ? 0.08 : 0.16
-      );
+            const TOTAL_ITEMS = STAGES.reduce(
+                (sum, stage) => sum + stage.items.length,
+                0,
+            );
+            const RING_R = 22;
+            const RING_CIRC = 2 * Math.PI * RING_R;
 
-      state.entities.forEach((entity) => {
-        if (entity.done) {
-          entity.el.hidden = true;
-          return;
-        }
-        const box = boundsCache.get(entity.el.src);
-        if (!box) return;
-        const scene = STAGES[entity.stageIndex];
-        let width = entity.kind === "item" ? size * 0.28 : size * (entity.kind === "jump" ? 0.72 : 0.64);
-        let height = width * (box.h / box.w);
-        const contentCenter = (box.minX + box.maxX) / 2 / box.w;
-        const centerX = 28 + size * ((poseBox.minX + poseBox.maxX) / 2 / poseBox.w) + distanceUntil(entity.meet) - distanceUntil(state.time);
-        let bottom;
-        if (entity.kind === "item") {
-          const runBox = boundsCache.get(poseImages.run1.src);
-          const span = ((runBox.maxY - runBox.minY) / runBox.h) * size;
-          const head = span * 0.84;
-          const lift = entity.lane === "high"
-            ? Math.max(head + 36, state.jumpApex - 18)
-            : entity.lane === "low"
-              ? span * 0.16
-              : span * 0.46;
-          const torso = ground + lift;
-          const contentMid = ((box.h - box.minY) + (box.h - box.maxY)) / 2 / box.h;
-          bottom = torso - contentMid * height;
-        } else if (entity.kind === "meta") {
-          const runBox = boundsCache.get(poseImages.run1.src);
-          const runnerSpan = ((runBox.maxY - runBox.minY) / runBox.h) * size;
-          const contentH = (box.maxY - box.minY) / box.h;
-          height = runnerSpan * 1.15 / contentH;
-          width = height * (box.w / box.h);
-          const feet = (box.h - box.maxY) / box.h;
-          bottom = ground - feet * height;
-        } else if (entity.kind === "jump") {
-          const runBox = boundsCache.get(poseImages.run1.src);
-          const playerW = ((runBox.maxX - runBox.minX) / runBox.w) * size * 0.68;
-          const airTravel = scene.speed * 0.62;
-          const maxContentW = Math.max(28, airTravel * 0.62 - playerW);
-          const contentW = ((box.maxX - box.minX) / box.w) * width;
-          if (contentW > maxContentW) {
-            const scale = maxContentW / contentW;
-            width *= scale;
-            height *= scale;
-          }
-          const contentH = ((box.maxY - box.minY) / box.h) * height;
-          const limit = state.jumpApex - 34;
-          if (contentH > limit) {
-            const scale = limit / contentH;
-            width *= scale;
-            height *= scale;
-          }
-          const feet = (box.h - box.maxY) / box.h;
-          bottom = ground - feet * height;
-        } else {
-          const runBox = boundsCache.get(poseImages.run1.src);
-          const duckBox = boundsCache.get(poseImages.duck.src);
-          const span = (pose) => ((pose.maxY - pose.minY) / pose.h) * size;
-          const standTop = span(runBox) * 0.84;
-          const duckTop = span(duckBox) * 0.92;
-          const contentH = ((box.maxY - box.minY) / box.h) * height;
-          const contentBottom = ground + (duckTop + standTop) / 2 - contentH * 0.12;
-          const contentBottomPad = (box.h - box.maxY) / box.h;
-          bottom = contentBottom - contentBottomPad * height;
-        }
-        const left = centerX - contentCenter * width;
-        entity.el.hidden = left > w + 40 || left + width < -40;
-        entity.el.style.left = `${left}px`;
-        entity.el.style.bottom = `${bottom}px`;
-        entity.el.style.width = `${width}px`;
-        entity.el.style.height = `${height}px`;
-        if (state.mode !== "playing" || entity.el.hidden) return;
-        const rect = contentRect(box, left, bottom, width, height, entity.kind === "item" ? 0.05 : 0.12);
-        if (!overlaps(playerRect, rect)) return;
-        if (entity.kind === "item") collect(entity);
-        else if (entity.kind === "meta") win();
-        else hit();
-      });
-    }
+            function updateCounters() {
+                document.getElementById("n-knowledge").textContent = pad(
+                    state.counts.knowledge,
+                );
+                document.getElementById("n-skill").textContent = pad(
+                    state.counts.skill,
+                );
+                document.getElementById("n-tech").textContent = pad(
+                    state.counts.tech,
+                );
+                const got =
+                    state.counts.knowledge +
+                    state.counts.skill +
+                    state.counts.tech;
+                const pct = TOTAL_ITEMS
+                    ? Math.round((got / TOTAL_ITEMS) * 100)
+                    : 0;
+                document.getElementById("progress-pct").textContent = `${pct}%`;
+                const arc = document.getElementById("progress-arc");
+                arc.style.strokeDasharray = String(RING_CIRC);
+                arc.style.strokeDashoffset = String(
+                    RING_CIRC * (1 - pct / 100),
+                );
+                document
+                    .getElementById("progress-ring")
+                    .setAttribute(
+                        "aria-label",
+                        `${pct}% de los objetos, ${got} de ${TOTAL_ITEMS}`,
+                    );
+            }
 
-    function collect(entity) {
-      entity.done = true;
-      entity.el.hidden = true;
-      entity.got = true;
-      state.counts[entity.type] += 1;
-      updateCounters();
-      setToast(entity);
-      beep(740, 0.06);
-    }
+            function setStageName(stage) {
+                document.getElementById("stage-name").textContent = stage.name;
+            }
 
-    function hit() {
-      if (state.invuln > 0 || state.mode !== "playing") return;
-      state.lives -= 1;
-      setLives();
-      beep(140, 0.16);
-      if (state.lives <= 0) {
-        state.mode = "dead";
-        state.jumpY = 0;
-        state.vy = 0;
-        showOverlay("¡Vaya!", "Parece que ya no quedan más vidas para seguir jugando esta partida. ¡No te preocupes! Puedes volver a intentarlo cuantas veces quieras.", "Reintentar", "");
-        document.getElementById("score").hidden = false;
-        syncControls();
-        return;
-      }
-      state.invuln = 1.4;
-    }
+            function resetGame() {
+                state.mode = "ready";
+                state.time = 0;
+                state.lives = 3;
+                state.ghost = false;
+                state.ghostSink = 0;
+                state.invuln = 0;
+                state.jumpY = 0;
+                state.vy = 0;
+                state.duck = false;
+                state.duckUntil = 0;
+                state.wantDuck = false;
+                state.counts = { knowledge: 0, skill: 0, tech: 0 };
+                state.entities.forEach((entity) => entity.el.remove());
+                state.entities = schedule.events.map((event) => {
+                    const el = document.createElement("img");
+                    el.className = "ent";
+                    el.alt = "";
+                    const stage = STAGES[event.stageIndex];
+                    if (event.kind === "item")
+                        el.src = asset(ICONS[event.type]);
+                    else if (event.kind === "meta")
+                        el.src = asset("assets/meta/meta");
+                    else
+                        el.src = asset(
+                            event.kind === "jump" ? stage.jump : stage.duck,
+                        );
+                    el.hidden = true;
+                    world.appendChild(el);
+                    return { ...event, el, done: false };
+                });
+                setLives();
+                updateCounters();
+                setToast(null);
+                setStageName(STAGES[0]);
+                syncControls();
+            }
 
-    function renderSummary(onlyCollected) {
-      const summary = document.getElementById("summary");
-      const rows = STAGES.map((stage, index) => {
-        const got = state.entities.filter((entity) => entity.kind === "item" && entity.stageIndex === index && entity.got);
-        if (onlyCollected && !got.length) return "";
-        const cell = (type) => {
-          const names = got.filter((entity) => entity.type === type).map((entity) => entity.name);
-          return names.length ? names.join("<br>") : "—";
-        };
-        return `<tr><td>${stage.name}</td><td>${cell("knowledge")}</td><td>${cell("skill")}</td><td>${cell("tech")}</td></tr>`;
-      }).join("");
-      summary.innerHTML = rows
-        ? `<table><thead><tr><th>Sección</th><th>Conocimientos</th><th>Habilidades</th><th>Tecnologías</th></tr></thead><tbody>${rows}</tbody></table>`
-        : `<p class="empty-score">Todavía no has recogido ningún objeto.</p>`;
-      summary.hidden = false;
-      document.querySelector("#overlay .card").classList.add("wide");
-    }
+            function engage() {
+                if (state.mode !== "ready" && state.mode !== "hold") return;
+                state.mode = "playing";
+                state.last = 0;
+                hideOverlay();
+                syncControls();
+            }
 
-    function win() {
-      if (state.mode === "won") return;
-      state.mode = "won";
-      showOverlay("¡Enorabuena por llegar hasta aquí!", "", "Jugar otra vez", "");
-      renderSummary(false);
-      document.getElementById("overlay-hero").hidden = false;
-      document.querySelector("#overlay .card").classList.add("celebrate");
-      syncControls();
-    }
+            function jump() {
+                if (state.mode === "ready" || state.mode === "hold") engage();
+                if (state.mode !== "playing") return;
+                if (state.jumpY > 1 || state.duck) return;
+                state.vy = Math.sqrt(2 * state.gravity * state.jumpApex);
+                state.jumpY = 0.1;
+                sfx.jump();
+            }
 
-    const poseImages = {};
+            function tick(now) {
+                if (!state.last) state.last = now;
+                const dt = Math.min(0.033, (now - state.last) / 1000);
+                state.last = now;
+                if (state.mode === "playing") {
+                    state.time += dt;
+                    state.invuln = Math.max(0, state.invuln - dt);
+                    const onGround = state.jumpY <= 0;
+                    // Al agacharse se mantiene al menos DUCK_MIN segundos, aunque se suelte enseguida.
+                    const wasDuck = state.duck;
+                    state.duck =
+                        (state.wantDuck ||
+                            (wasDuck && state.time < state.duckUntil)) &&
+                        onGround;
+                    if (state.duck && !wasDuck) {
+                        state.duckUntil = state.time + DUCK_MIN;
+                        sfx.duck();
+                    }
+                    if (!onGround) {
+                        state.vy -= state.gravity * dt;
+                        state.jumpY += state.vy * dt;
+                        if (state.jumpY <= 0) {
+                            state.jumpY = 0;
+                            state.vy = 0;
+                        }
+                    }
+                    if (state.time >= schedule.duration) win();
+                }
+                render();
+                requestAnimationFrame(tick);
+            }
 
-    Promise.all(
-      [...Object.values(POSES), ...Object.values(ICONS), "assets/meta/meta", ...STAGES.flatMap((stage) => [stage.bg, stage.jump, stage.duck])]
-        .map((src) => loadImage(asset(src)))
-    ).then((loaded) => {
-      loaded.forEach((img) => measure(img));
-      Object.keys(POSES).forEach((key) => {
-        const match = loaded.find((img) => img.src.includes(POSES[key].split("/").pop()));
-        poseImages[key] = match;
-      });
-      state.jumpApex = 128;
-      state.gravity = (8 * state.jumpApex) / (0.62 * 0.62);
-      resetGame();
-      requestAnimationFrame(tick);
-    });
+            function playerPose() {
+                if (state.mode === "dead") return "dead";
+                if (state.jumpY > 2) return "jump";
+                if (state.duck) return "duck";
+                return state.frame % 2 === 0 ? "run1" : "run2";
+            }
 
-    function resume() {
-      if (state.mode !== "paused") return;
-      state.mode = "playing";
-      state.last = 0;
-      hideOverlay();
-      syncControls();
-    }
+            function render() {
+                const { w, h } = worldSize();
+                if (!w || !h) return;
+                const stage = stageAt(state.time);
+                if (world.dataset.stage !== stage.name) {
+                    world.dataset.stage = stage.name;
+                    if (state.mode === "playing" && STAGES.indexOf(stage) > 0) sfx.stage();
+                    setStageName(stage);
+                }
+                const ground = GROUND * h;
+                const stageIndex = STAGES.indexOf(stage);
+                STAGES.forEach((scene, index) => {
+                    const panel = strip.children[index];
+                    panel.hidden = index !== stageIndex;
+                    if (index === stageIndex) {
+                        panel.firstElementChild.style.bottom = `${(GROUND - scene.ground) * h}px`;
+                    }
+                });
+                const size = runnerSize(h);
+                // Todo (velocidad en píxeles, altura del salto) se escala con el avatar para que el juego
+                // se vea y se juegue igual en cualquier pantalla. Los tiempos no cambian.
+                const scale = size / REF_SIZE;
+                state.scale = scale;
+                state.jumpApex = 128 * scale;
+                state.gravity = (8 * state.jumpApex) / (JUMP_TIME * JUMP_TIME);
+                const poseKey = playerPose();
+                const poseImg = poseImages[poseKey];
+                const poseBox = boundsCache.get(poseImg.src);
+                if (!poseBox) return;
+                const feetPad = (poseBox.h - poseBox.maxY) / poseBox.h;
+                runner.style.width = `${size}px`;
+                runner.style.height = `${size}px`;
+                runner.style.left = "28px";
+                runner.style.bottom = `${ground - feetPad * size + state.jumpY}px`;
+                runner.style.backgroundImage = `url("${poseImg.src}")`;
+                runner.style.opacity =
+                    state.invuln > 0 && Math.floor(state.time * 12) % 2 === 0
+                        ? "0.45"
+                        : "1";
+                if (
+                    state.mode === "playing" &&
+                    state.jumpY === 0 &&
+                    !state.duck
+                ) {
+                    if (Math.floor(state.time * 8) !== state.frame)
+                        state.frame = Math.floor(state.time * 8);
+                }
 
-    document.getElementById("score").addEventListener("click", () => {
-      if (state.mode !== "dead") return;
-      showOverlay("Tu puntuación", "", "Reintentar", "");
-      renderSummary(true);
-    });
+                const playerBottomPx =
+                    ground -
+                    feetPad * size +
+                    state.jumpY +
+                    ((poseBox.h - poseBox.maxY) / poseBox.h) * size;
+                const playerTop =
+                    ground -
+                    feetPad * size +
+                    state.jumpY +
+                    ((poseBox.h - poseBox.minY) / poseBox.h) * size;
+                const playerHeight = playerTop - playerBottomPx;
+                let playerRect = contentRect(
+                    poseBox,
+                    28,
+                    ground - feetPad * size + state.jumpY,
+                    size,
+                    size,
+                    state.duck ? 0.08 : 0.16,
+                );
 
-    let modeBeforeRestart = "playing";
+                runner.hidden = state.ghost;
+                ghost.hidden = !state.ghost;
+                if (state.ghost) {
+                    // El fantasma mide lo mismo de alto que el avatar corriendo y se centra en su misma vertical.
+                    const runBox = boundsCache.get(poseImages.run1.src);
+                    const ghostBox = boundsCache.get(
+                        ghost.firstElementChild.src,
+                    );
+                    if (runBox && ghostBox) {
+                        const runSpan =
+                            ((runBox.maxY - runBox.minY) / runBox.h) * size;
+                        const gh =
+                            runSpan /
+                            ((ghostBox.maxY - ghostBox.minY) / ghostBox.h);
+                        const gw = gh * (ghostBox.w / ghostBox.h);
+                        const centerX =
+                            28 +
+                            size * ((runBox.minX + runBox.maxX) / 2 / runBox.w);
+                        const left =
+                            centerX -
+                            gw *
+                                ((ghostBox.minX + ghostBox.maxX) /
+                                    2 /
+                                    ghostBox.w);
+                        // Al agacharse baja la mitad de su altura; se dibuja entero, sin recortarlo por el suelo.
+                        const sinkTarget = state.duck ? runSpan * 0.5 : 0;
+                        state.ghostSink +=
+                            (sinkTarget - state.ghostSink) * 0.35;
+                        const bottom =
+                            ground -
+                            ((ghostBox.h - ghostBox.maxY) / ghostBox.h) * gh +
+                            state.jumpY -
+                            state.ghostSink;
+                        ghost.style.left = `${left}px`;
+                        ghost.style.bottom = `${bottom}px`;
+                        ghost.style.width = `${gw}px`;
+                        ghost.style.height = `${gh}px`;
+                        ghost.classList.toggle(
+                            "paused",
+                            state.mode !== "playing",
+                        );
+                        playerRect = contentRect(
+                            ghostBox,
+                            left,
+                            bottom,
+                            gw,
+                            gh,
+                            0.16,
+                        );
+                    }
+                }
 
-    function askRestart() {
-      if (state.mode === "ready" || state.mode === "restart") return;
-      modeBeforeRestart = state.mode;
-      state.mode = "restart";
-      syncControls();
-      showOverlay("Reiniciar", "¡Volver a empezar es otra oportunidad para mejorar! Pero recuerda que perderás todos los objetos que has recogido hasta ahora. ¿Estás seguro de volver al inicio?", "Sí, quiero empezar de nuevo", "");
-    }
+                state.entities.forEach((entity) => {
+                    if (entity.done) {
+                        entity.el.hidden = true;
+                        return;
+                    }
+                    const box = boundsCache.get(entity.el.src);
+                    if (!box) return;
+                    const scene = STAGES[entity.stageIndex];
+                    let hitBox = null;
+                    let duckLine = null;
+                    let width =
+                        entity.kind === "item"
+                            ? size * 0.28
+                            : size * (entity.kind === "jump" ? 0.72 : 0.64);
+                    let height = width * (box.h / box.w);
+                    const contentCenter = (box.minX + box.maxX) / 2 / box.w;
+                    const centerX =
+                        28 +
+                        size * ((poseBox.minX + poseBox.maxX) / 2 / poseBox.w) +
+                        (distanceUntil(entity.meet) -
+                            distanceUntil(state.time)) *
+                            scale;
+                    let bottom;
+                    if (entity.kind === "item") {
+                        const runBox = boundsCache.get(poseImages.run1.src);
+                        const span =
+                            ((runBox.maxY - runBox.minY) / runBox.h) * size;
+                        const head = span * 0.84;
+                        const lift =
+                            entity.lane === "high"
+                                ? Math.max(
+                                      head + 36 * scale,
+                                      state.jumpApex - 18 * scale,
+                                  )
+                                : entity.lane === "low"
+                                  ? span * 0.16
+                                  : span * 0.46;
+                        const torso = ground + lift;
+                        const contentMid =
+                            (box.h - box.minY + (box.h - box.maxY)) / 2 / box.h;
+                        bottom = torso - contentMid * height;
+                    } else if (entity.kind === "meta") {
+                        const runBox = boundsCache.get(poseImages.run1.src);
+                        const runnerSpan =
+                            ((runBox.maxY - runBox.minY) / runBox.h) * size;
+                        const contentH = (box.maxY - box.minY) / box.h;
+                        height = (runnerSpan * 1.15) / contentH;
+                        width = height * (box.w / box.h);
+                        const feet = (box.h - box.maxY) / box.h;
+                        bottom = ground - feet * height;
+                    } else if (entity.kind === "jump") {
+                        const runBox = boundsCache.get(poseImages.run1.src);
+                        const playerW =
+                            ((runBox.maxX - runBox.minX) / runBox.w) *
+                            size *
+                            0.68;
+                        const airTravel = scene.speed * scale * JUMP_TIME;
+                        // Obstáculo + avatar ocupan como mucho la mitad de lo que se avanza en el aire:
+                        // deja un margen de ~250-340 ms para pulsar el salto en cualquier pantalla.
+                        const maxContentW = Math.max(
+                            28 * scale,
+                            airTravel * 0.5 - playerW,
+                        );
+                        const contentW =
+                            ((box.maxX - box.minX) / box.w) * width;
+                        if (contentW > maxContentW) {
+                            const scale = maxContentW / contentW;
+                            width *= scale;
+                            height *= scale;
+                        }
+                        // Alto mínimo para que haya que saltarlo (los obstáculos muy apaisados quedaban demasiado bajos).
+                        const minContentH =
+                            ((runBox.maxY - runBox.minY) / runBox.h) *
+                            size *
+                            0.22;
+                        const shortH = ((box.maxY - box.minY) / box.h) * height;
+                        if (shortH < minContentH) {
+                            const scale = minContentH / shortH;
+                            width *= scale;
+                            height *= scale;
+                        }
+                        const contentH =
+                            ((box.maxY - box.minY) / box.h) * height;
+                        const limit = state.jumpApex - 34 * scale;
+                        if (contentH > limit) {
+                            const scale = limit / contentH;
+                            width *= scale;
+                            height *= scale;
+                        }
+                        const feet = (box.h - box.maxY) / box.h;
+                        // Los obstáculos pequeños se dibujan más grandes (hasta un 60 % del alto del avatar),
+                        // pero su zona de choque crece mucho menos: se ven bien y se siguen saltando con margen.
+                        const finalH = ((box.maxY - box.minY) / box.h) * height;
+                        const runSpan =
+                            ((runBox.maxY - runBox.minY) / runBox.h) * size;
+                        const visual = Math.min(
+                            2.2,
+                            Math.max(1, (runSpan * 0.6) / finalH),
+                        );
+                        const hitScale = 1 + (visual - 1) * 0.3;
+                        hitBox = {
+                            width: width * hitScale,
+                            height: height * hitScale,
+                        };
+                        hitBox.bottom = ground - feet * hitBox.height;
+                        width *= visual;
+                        height *= visual;
+                        bottom = ground - feet * height;
+                    } else {
+                        const runBox = boundsCache.get(poseImages.run1.src);
+                        const duckBox = boundsCache.get(poseImages.duck.src);
+                        const span = (pose) =>
+                            ((pose.maxY - pose.minY) / pose.h) * size;
+                        // La base del obstáculo queda por encima de la cabeza del avatar agachado (con un pequeño hueco)
+                        // y por debajo de la cabeza del avatar de pie.
+                        const contentBottom =
+                            ground + span(duckBox) + span(runBox) * 0.06;
+                        const contentBottomPad = (box.h - box.maxY) / box.h;
+                        bottom = contentBottom - contentBottomPad * height;
+                        duckLine = contentBottom;
+                    }
+                    const left = centerX - contentCenter * width;
+                    entity.el.hidden = left > w + 40 || left + width < -40;
+                    entity.el.style.left = `${left}px`;
+                    entity.el.style.bottom = `${bottom}px`;
+                    entity.el.style.width = `${width}px`;
+                    entity.el.style.height = `${height}px`;
+                    if (state.mode !== "playing" || entity.el.hidden) return;
+                    let rect;
+                    let body = playerRect;
+                    if (hitBox) {
+                        rect = contentRect(
+                            box,
+                            centerX - contentCenter * hitBox.width,
+                            hitBox.bottom,
+                            hitBox.width,
+                            hitBox.height,
+                            0.12,
+                        );
+                    } else {
+                        // Los obstáculos aéreos son muy anchos (alas, colas): su zona de choque es la mitad central.
+                        const inset =
+                            entity.kind === "item"
+                                ? 0.05
+                                : entity.kind === "duck"
+                                  ? 0.25
+                                  : 0.12;
+                        rect = contentRect(
+                            box,
+                            left,
+                            bottom,
+                            width,
+                            height,
+                            inset,
+                        );
+                    }
+                    if (duckLine !== null) {
+                        // Obstáculo aéreo: choca solo si la cabeza (casi sin margen) llega a su base real.
+                        rect.y1 = duckLine;
+                        body = {
+                            ...playerRect,
+                            y2: playerTop - playerHeight * 0.04,
+                        };
+                    }
+                    if (!overlaps(body, rect)) return;
+                    if (entity.kind === "item") collect(entity);
+                    else if (entity.kind === "meta") win();
+                    else if (state.ghost) {
+                        // El fantasma atraviesa el obstáculo: un «whoosh» suave, una sola vez.
+                        if (!entity.passed) {
+                            entity.passed = true;
+                            sfx.ghostPass();
+                        }
+                    } else hit();
+                });
+            }
 
-    function cancelRestart() {
-      if (state.mode !== "restart") return;
-      const previous = modeBeforeRestart;
-      if (previous === "paused") {
-        state.mode = "paused";
-        syncControls();
-        showOverlay("Pausa", `Estás en ${stageAt(state.time).name}. Aún te queda camino por delante. ¿Quieres continuar?`, "Reanudar", "");
-        return;
-      }
-      if (previous === "dead") {
-        state.mode = "dead";
-        syncControls();
-        showOverlay("¡Vaya!", "Parece que ya no quedan más vidas para seguir jugando esta partida. ¡No te preocupes! Puedes volver a intentarlo cuantas veces quieras.", "Reintentar", "");
-        document.getElementById("score").hidden = false;
-        return;
-      }
-      if (previous === "won") {
-        win();
-        return;
-      }
-      state.mode = previous === "hold" ? "hold" : "playing";
-      state.last = 0;
-      hideOverlay();
-      syncControls();
-    }
+            function collect(entity) {
+                entity.done = true;
+                entity.el.hidden = true;
+                entity.got = true;
+                state.counts[entity.type] += 1;
+                updateCounters();
+                setToast(entity);
+                sfx.collect(entity.type);
+            }
 
-    document.getElementById("start").addEventListener("click", () => {
-      if (state.mode === "restart") {
-        resetGame();
-        state.mode = "hold";
-        state.last = 0;
-        hideOverlay();
-        syncControls();
-        return;
-      }
-      if (state.mode === "paused") {
-        resume();
-        return;
-      }
-      if (state.mode === "dead" || state.mode === "won") resetGame();
-      if (state.mode !== "ready") return;
-      state.mode = "hold";
-      state.last = 0;
-      hideOverlay();
-      syncControls();
-    });
+            function showDeath() {
+                showOverlay(
+                    "¿Sin vidas, pero con ganas de ir más allá?",
+                    "Ahora eres un fantasma y nada puede pararte: lo importante es llegar al final.",
+                    "Seguir jugando",
+                    "",
+                );
+                document.getElementById("dead-actions").hidden = false;
+                document.getElementById("score").hidden = false;
+            }
 
-    document.getElementById("restart").addEventListener("click", askRestart);
+            function goGhost() {
+                if (state.mode !== "dead") return;
+                state.ghost = true;
+                sfx.ghostOn();
+                state.invuln = 0;
+                state.jumpY = 0;
+                state.vy = 0;
+                state.mode = "hold";
+                state.last = 0;
+                hideOverlay();
+                syncControls();
+            }
 
-    document.getElementById("pause").addEventListener("click", () => {
-      if (state.mode !== "playing") return;
-      state.mode = "paused";
-      syncControls();
-      showOverlay("Pausa", `Estás en ${stageAt(state.time).name}. Aún te queda camino por delante. ¿Quieres continuar?`, "Reanudar", "");
-    });
+            function retry() {
+                if (state.mode !== "dead") return;
+                resetGame();
+                state.mode = "hold";
+                state.last = 0;
+                hideOverlay();
+                syncControls();
+            }
 
-    document.getElementById("mute").addEventListener("click", () => {
-      state.audio = !state.audio;
-      const button = document.getElementById("mute");
-      button.classList.toggle("is-on", state.audio);
-      button.setAttribute("aria-label", state.audio ? "Silenciar" : "Activar sonido");
-      button.title = state.audio ? "Silenciar" : "Activar sonido";
-      if (state.audio) beep(660, 0.05);
-    });
+            function hit() {
+                if (state.ghost || state.invuln > 0 || state.mode !== "playing")
+                    return;
+                state.lives -= 1;
+                setLives();
+                sfx.hit();
+                if (state.lives <= 0) {
+                    sfx.gameOver();
+                    state.mode = "dead";
+                    state.jumpY = 0;
+                    state.vy = 0;
+                    showDeath();
+                    syncControls();
+                    return;
+                }
+                state.invuln = 1.4;
+            }
 
-    window.addEventListener("keydown", (event) => {
-      const held = event.code === "Space" || event.code === "ArrowUp" || event.code === "ArrowDown";
-      if (held) event.preventDefault();
-      if (event.repeat) return;
-      if (event.code === "Space" || event.code === "ArrowUp") {
-        if (state.mode === "paused") resume();
-        else jump();
-      }
-      if (event.code === "ArrowDown") {
-        if (state.mode === "ready" || state.mode === "hold") engage();
-        state.wantDuck = true;
-      }
-      if (event.code === "KeyP" || event.code === "Escape") {
-        if (state.mode === "playing") document.getElementById("pause").click();
-        else if (state.mode === "paused") resume();
-        else if (state.mode === "restart" && event.code === "Escape") cancelRestart();
-      }
-    });
+            function renderSummary(onlyCollected) {
+                const summary = document.getElementById("summary");
+                const rows = STAGES.map((stage, index) => {
+                    const got = state.entities.filter(
+                        (entity) =>
+                            entity.kind === "item" &&
+                            entity.stageIndex === index &&
+                            entity.got,
+                    );
+                    if (onlyCollected && !got.length) return "";
+                    const cell = (type) => {
+                        const names = got
+                            .filter((entity) => entity.type === type)
+                            .map((entity) => entity.name);
+                        return names.length ? names.join("<br>") : "—";
+                    };
+                    return `<tr><td>${stage.name}</td><td>${cell("knowledge")}</td><td>${cell("skill")}</td><td>${cell("tech")}</td></tr>`;
+                }).join("");
+                summary.innerHTML = rows
+                    ? `<table><thead><tr><th>Etapa</th><th>Conocimientos</th><th>Habilidades</th><th>Tecnologías</th></tr></thead><tbody>${rows}</tbody></table>`
+                    : `<p class="empty-score">Todavía no has recogido ningún objeto.</p>`;
+                summary.hidden = false;
+                document.querySelector("#overlay .card").classList.add("wide");
+            }
 
-    window.addEventListener("keyup", (event) => {
-      if (event.code === "Space" || event.code === "ArrowUp") {
-        if (state.vy > 0) state.vy *= 0.45;
-      }
-      if (event.code === "ArrowDown") state.wantDuck = false;
-    });
+            function win() {
+                if (state.mode === "won") return;
+                state.mode = "won";
+                sfx.win(state.ghost);
+                if (state.ghost)
+                    showOverlay(
+                        "¡Lo lograste!",
+                        "Llegaste al final y, aunque te quedaste sin vidas, seguiste intentándolo.",
+                        "Jugar otra vez",
+                        "",
+                    );
+                else
+                    showOverlay(
+                        "¡Enhorabuena por llegar hasta aquí!",
+                        "",
+                        "Jugar otra vez",
+                        "",
+                    );
+                renderSummary(false);
+                const hero = document.getElementById("overlay-hero");
+                hero.classList.toggle("ghost", state.ghost);
+                hero.querySelector("img").src = asset(
+                    state.ghost
+                        ? "assets/meta/fantasma_bandera.png"
+                        : "assets/meta/avatar_meta.png",
+                );
+                hero.hidden = false;
+                document
+                    .querySelector("#overlay .card")
+                    .classList.add("celebrate");
+                syncControls();
+            }
 
-    let touch = null;
-    world.addEventListener("pointerdown", (event) => {
-      if (state.mode !== "playing" && state.mode !== "hold") return;
-      touch = { y: event.clientY, ducked: false };
-    });
-    world.addEventListener("pointermove", (event) => {
-      if (!touch) return;
-      if (event.clientY - touch.y > 28) {
-        state.wantDuck = true;
-        touch.ducked = true;
-      }
-    });
-    function endTouch() {
-      if (!touch) return;
-      const ducked = touch.ducked;
-      touch = null;
-      if (ducked && (state.mode === "ready" || state.mode === "hold")) engage();
-      if (!ducked) jump();
-      state.wantDuck = false;
-    }
-    world.addEventListener("pointerup", endTouch);
-    world.addEventListener("pointercancel", endTouch);
-  </script>
-</body>
+            const poseImages = {};
+
+            Promise.all(
+                [
+                    ...Object.values(POSES),
+                    ...GHOST,
+                    ...Object.values(ICONS),
+                    "assets/meta/meta",
+                    ...STAGES.flatMap((stage) => [
+                        stage.bg,
+                        stage.jump,
+                        stage.duck,
+                    ]),
+                ].map((src) => loadImage(asset(src))),
+            ).then((loaded) => {
+                loaded.forEach((img) => measure(img));
+                Object.keys(POSES).forEach((key) => {
+                    const match = loaded.find((img) =>
+                        img.src.includes(POSES[key].split("/").pop()),
+                    );
+                    poseImages[key] = match;
+                });
+                state.jumpApex = 128;
+                state.gravity = (8 * state.jumpApex) / (JUMP_TIME * JUMP_TIME);
+                resetGame();
+                requestAnimationFrame(tick);
+            });
+
+            function resume() {
+                if (state.mode !== "paused") return;
+                state.mode = "playing";
+                state.last = 0;
+                hideOverlay();
+                syncControls();
+            }
+
+            document.getElementById("score").addEventListener("click", () => {
+                if (state.mode !== "dead") return;
+                showOverlay("Lo que has recogido", "", "Seguir jugando", "");
+                renderSummary(true);
+                document.getElementById("dead-actions").hidden = false;
+                document.getElementById("score").hidden = true;
+            });
+
+            let modeBeforeRestart = "playing";
+
+            function askRestart() {
+                if (state.mode === "ready" || state.mode === "restart") return;
+                modeBeforeRestart = state.mode;
+                state.mode = "restart";
+                syncControls();
+                showOverlay(
+                    "Reiniciar",
+                    "¡Volver a empezar es otra oportunidad para mejorar! Pero recuerda que perderás todos los objetos que has recogido hasta ahora. ¿Seguro que quieres volver al inicio?",
+                    "Sí, quiero empezar de nuevo",
+                    "",
+                );
+                setOverlayChrome(true, true);
+            }
+
+            function keepPlaying() {
+                if (state.mode !== "restart") return;
+                const previous = modeBeforeRestart;
+                if (previous === "dead" || previous === "won") {
+                    cancelRestart();
+                    return;
+                }
+                state.mode = previous === "hold" ? "hold" : "playing";
+                state.last = 0;
+                hideOverlay();
+                syncControls();
+            }
+
+            function cancelRestart() {
+                if (state.mode !== "restart") return;
+                const previous = modeBeforeRestart;
+                if (previous === "paused") {
+                    state.mode = "paused";
+                    syncControls();
+                    showOverlay(
+                        "Pausa",
+                        `Estás en ${stageLabel(stageAt(state.time).name)}.\nAún te queda camino por delante. ¿Quieres continuar?`,
+                        "Reanudar",
+                        "",
+                    );
+                    setOverlayChrome(true, false);
+                    return;
+                }
+                if (previous === "dead") {
+                    state.mode = "dead";
+                    syncControls();
+                    showDeath();
+                    return;
+                }
+                if (previous === "won") {
+                    win();
+                    return;
+                }
+                state.mode = previous === "hold" ? "hold" : "playing";
+                state.last = 0;
+                hideOverlay();
+                syncControls();
+            }
+
+            document.getElementById("start").addEventListener("click", () => {
+                if (state.mode === "restart") {
+                    resetGame();
+                    state.mode = "hold";
+                    state.last = 0;
+                    hideOverlay();
+                    syncControls();
+                    return;
+                }
+                if (state.mode === "paused") {
+                    resume();
+                    return;
+                }
+                if (state.mode === "dead") {
+                    goGhost();
+                    return;
+                }
+                if (state.mode === "won") resetGame();
+                if (state.mode !== "ready") return;
+                state.mode = "hold";
+                state.last = 0;
+                hideOverlay();
+                syncControls();
+            });
+
+            document
+                .getElementById("restart")
+                .addEventListener("click", askRestart);
+            document.getElementById("retry").addEventListener("click", retry);
+
+            document.getElementById("pause").addEventListener("click", () => {
+                if (state.mode !== "playing") return;
+                state.mode = "paused";
+                syncControls();
+                showOverlay(
+                    "Pausa",
+                    `Estás en ${stageLabel(stageAt(state.time).name)}.\nAún te queda camino por delante. ¿Quieres continuar?`,
+                    "Reanudar",
+                    "",
+                );
+                setOverlayChrome(true, false);
+            });
+
+            document
+                .getElementById("overlay-close")
+                .addEventListener("click", () => {
+                    if (state.mode === "paused") resume();
+                    else if (state.mode === "restart") cancelRestart();
+                });
+
+            document
+                .getElementById("keep-playing")
+                .addEventListener("click", keepPlaying);
+
+            // El sonido empieza desactivado; si el usuario lo activa, se recuerda para la próxima visita.
+            const AUDIO_KEY = "portfolio-game-audio";
+            function setAudio(enabled) {
+                state.audio = enabled;
+                const button = document.getElementById("mute");
+                button.classList.toggle("is-on", enabled);
+                button.setAttribute("aria-label", enabled ? "Silenciar" : "Activar sonido");
+                button.title = enabled ? "Silenciar" : "Activar sonido";
+                try {
+                    localStorage.setItem(AUDIO_KEY, enabled ? "on" : "off");
+                } catch (error) {}
+            }
+            try {
+                if (localStorage.getItem(AUDIO_KEY) === "on") setAudio(true);
+            } catch (error) {}
+
+            document.getElementById("mute").addEventListener("click", () => {
+                setAudio(!state.audio);
+                if (state.audio) sfx.toggle();
+                else sfx.suspend();
+            });
+
+            // Al cambiar de pestaña: la partida se pausa y el audio se detiene.
+            document.addEventListener("visibilitychange", () => {
+                if (!document.hidden) return;
+                if (state.mode === "playing") document.getElementById("pause").click();
+                sfx.suspend();
+            });
+
+            window.addEventListener("keydown", (event) => {
+                const held =
+                    event.code === "Space" ||
+                    event.code === "ArrowUp" ||
+                    event.code === "ArrowDown";
+                if (held) event.preventDefault();
+                if (event.repeat) return;
+                if (event.code === "Space" || event.code === "ArrowUp") {
+                    if (state.mode === "paused") resume();
+                    else jump();
+                }
+                if (event.code === "ArrowDown") {
+                    if (state.mode === "ready" || state.mode === "hold")
+                        engage();
+                    state.wantDuck = true;
+                }
+                if (event.code === "KeyP" || event.code === "Escape") {
+                    if (state.mode === "playing")
+                        document.getElementById("pause").click();
+                    else if (state.mode === "paused") resume();
+                    else if (
+                        state.mode === "restart" &&
+                        event.code === "Escape"
+                    )
+                        cancelRestart();
+                }
+            });
+
+            window.addEventListener("keyup", (event) => {
+                // El salto es siempre completo: soltar la tecla pronto ya no lo acorta.
+                if (event.code === "ArrowDown") state.wantDuck = false;
+            });
+
+            let touch = null;
+            world.addEventListener("pointerdown", (event) => {
+                if (state.mode !== "playing" && state.mode !== "hold") return;
+                touch = { y: event.clientY, ducked: false };
+                // Salta al tocar (no al levantar el dedo) para que no haya retraso.
+                jump();
+            });
+            world.addEventListener("pointermove", (event) => {
+                if (!touch || touch.ducked) return;
+                if (event.clientY - touch.y > 28) {
+                    // Era un deslizamiento hacia abajo: se cancela el salto y el avatar se agacha.
+                    touch.ducked = true;
+                    state.wantDuck = true;
+                    if (state.jumpY > 0)
+                        state.vy = Math.min(
+                            state.vy,
+                            -1400 * (state.scale || 1),
+                        );
+                }
+            });
+            function endTouch() {
+                if (!touch) return;
+                touch = null;
+                state.wantDuck = false;
+            }
+            world.addEventListener("pointerup", endTouch);
+            world.addEventListener("pointercancel", endTouch);
+        </script>
+    </body>
 </html>
