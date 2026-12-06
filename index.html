@@ -70,6 +70,10 @@
                 justify-content: space-between;
                 gap: 12px;
                 background: var(--panel);
+                /* También es zona táctil del juego: sin desplazamiento ni zoom al deslizar */
+                touch-action: none;
+                user-select: none;
+                -webkit-user-select: none;
             }
 
             .topbar {
@@ -2583,7 +2587,12 @@
             // Si el dedo se levanta antes, el salto sale en ese momento.
             const TAP_DECIDE_MS = 70;
             const SWIPE_DOWN_PX = 14;
-            world.addEventListener("pointerdown", (event) => {
+            // Zonas táctiles: el escenario y la franja inferior (nombre del objeto y botones),
+            // excepto los propios botones.
+            const hud = document.querySelector(".hud");
+            const touchZones = [world, hud];
+            function onPointerDown(event) {
+                if (event.target.closest("button")) return;
                 if (state.mode !== "playing" && state.mode !== "hold") return;
                 if (state.mode === "hold") engage();
                 const current = { y: event.clientY, ducked: false, jumped: false, timer: 0 };
@@ -2593,8 +2602,8 @@
                     jump();
                 }, TAP_DECIDE_MS);
                 touch = current;
-            });
-            world.addEventListener("pointermove", (event) => {
+            }
+            function onPointerMove(event) {
                 if (!touch || touch.ducked) return;
                 if (event.clientY - touch.y > SWIPE_DOWN_PX) {
                     clearTimeout(touch.timer);
@@ -2604,7 +2613,7 @@
                     if (touch.jumped && state.jumpY > 0)
                         state.vy = Math.min(state.vy, -1400 * (state.scale || 1));
                 }
-            });
+            }
             function endTouch() {
                 if (!touch) return;
                 clearTimeout(touch.timer);
@@ -2612,8 +2621,15 @@
                 touch = null;
                 state.wantDuck = false;
             }
-            world.addEventListener("pointerup", endTouch);
-            world.addEventListener("pointercancel", endTouch);
+            touchZones.forEach((zone) => {
+                zone.addEventListener("pointerdown", onPointerDown);
+                zone.addEventListener("pointermove", onPointerMove);
+                zone.addEventListener("pointerup", endTouch);
+                zone.addEventListener("pointercancel", endTouch);
+            });
+            // Si el dedo se levanta fuera de la zona, el gesto también termina.
+            window.addEventListener("pointerup", endTouch);
+            window.addEventListener("pointercancel", endTouch);
         </script>
     </body>
 </html>
