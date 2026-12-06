@@ -2578,27 +2578,37 @@
             });
 
             let touch = null;
+            // Toque = saltar; deslizar hacia abajo = agacharse. Al tocar se espera un instante muy breve
+            // (TAP_DECIDE_MS) para saber cuál de los dos es, y así agacharse no provoca un pequeño salto.
+            // Si el dedo se levanta antes, el salto sale en ese momento.
+            const TAP_DECIDE_MS = 70;
+            const SWIPE_DOWN_PX = 14;
             world.addEventListener("pointerdown", (event) => {
                 if (state.mode !== "playing" && state.mode !== "hold") return;
-                touch = { y: event.clientY, ducked: false };
-                // Salta al tocar (no al levantar el dedo) para que no haya retraso.
-                jump();
+                if (state.mode === "hold") engage();
+                const current = { y: event.clientY, ducked: false, jumped: false, timer: 0 };
+                current.timer = setTimeout(() => {
+                    if (touch !== current || current.ducked) return;
+                    current.jumped = true;
+                    jump();
+                }, TAP_DECIDE_MS);
+                touch = current;
             });
             world.addEventListener("pointermove", (event) => {
                 if (!touch || touch.ducked) return;
-                if (event.clientY - touch.y > 28) {
-                    // Era un deslizamiento hacia abajo: se cancela el salto y el avatar se agacha.
+                if (event.clientY - touch.y > SWIPE_DOWN_PX) {
+                    clearTimeout(touch.timer);
                     touch.ducked = true;
                     state.wantDuck = true;
-                    if (state.jumpY > 0)
-                        state.vy = Math.min(
-                            state.vy,
-                            -1400 * (state.scale || 1),
-                        );
+                    // Deslizamiento lento (el salto ya había empezado): baja rápido al suelo y se agacha.
+                    if (touch.jumped && state.jumpY > 0)
+                        state.vy = Math.min(state.vy, -1400 * (state.scale || 1));
                 }
             });
             function endTouch() {
                 if (!touch) return;
+                clearTimeout(touch.timer);
+                if (!touch.ducked && !touch.jumped) jump();
                 touch = null;
                 state.wantDuck = false;
             }
