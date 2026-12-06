@@ -770,6 +770,43 @@
             }
 
             @media (max-width: 560px) {
+                /* Resultados como fichas por etapa en vez de una tabla de 4 columnas */
+                #summary thead {
+                    display: none;
+                }
+                #summary table,
+                #summary tbody,
+                #summary tr,
+                #summary td {
+                    display: block;
+                    width: 100%;
+                }
+                #summary tr {
+                    padding: 10px 0;
+                    border-bottom: 2px solid var(--line);
+                }
+                #summary td {
+                    border: 0;
+                    padding: 2px 0;
+                    font-size: 13px;
+                }
+                #summary td.stage-cell {
+                    font-weight: 700;
+                    font-size: 14px;
+                    padding-bottom: 4px;
+                }
+                #summary td.empty {
+                    display: none;
+                }
+                #summary td[data-label]::before {
+                    content: attr(data-label);
+                    display: block;
+                    margin-top: 4px;
+                    color: var(--dim);
+                    font-size: 11px;
+                    text-transform: uppercase;
+                    letter-spacing: 0.04em;
+                }
                 .counters {
                     flex: 1 1 100%;
                     width: 100%;
@@ -814,6 +851,31 @@
                 }
                 :root {
                     --hud: 115px;
+                }
+            }
+
+            /* Pantallas bajas (móvil en horizontal): ventanas más compactas para que se vea el contenido */
+            @media (max-height: 500px) {
+                #overlay {
+                    padding: 6px;
+                }
+                .card {
+                    padding: 12px 14px;
+                }
+                .card h2 {
+                    font-size: 18px;
+                }
+                #overlay-hero {
+                    display: none !important;
+                }
+                .card-actions {
+                    margin-top: 8px;
+                }
+                .card-actions .btn {
+                    padding: 8px 12px;
+                }
+                #summary {
+                    margin-top: 8px;
                 }
             }
 
@@ -1690,8 +1752,11 @@
                     .setAttribute("aria-label", `${state.lives} vidas`);
             }
 
-            const introCopy =
-                document.getElementById("overlay-copy").textContent;
+            // El texto de inicio viene del HTML con saltos de línea del código: se limpian para que
+            // no aparezcan como cortes (el texto de las ventanas respeta los saltos de línea).
+            const introCopyEl = document.getElementById("overlay-copy");
+            introCopyEl.textContent = introCopyEl.textContent.replace(/\s+/g, " ").trim();
+            const introCopy = introCopyEl.textContent;
 
             function showIntro() {
                 resetGame();
@@ -2241,13 +2306,16 @@
                             entity.got,
                     );
                     if (onlyCollected && !got.length) return "";
-                    const cell = (type) => {
+                    // data-label: en móvil la tabla se muestra como fichas, con el nombre de la columna encima.
+                    const cell = (type, label) => {
                         const names = got
                             .filter((entity) => entity.type === type)
                             .map((entity) => entity.name);
-                        return names.length ? names.join("<br>") : "—";
+                        return names.length
+                            ? `<td data-label="${label}">${names.join("<br>")}</td>`
+                            : `<td data-label="${label}" class="empty">—</td>`;
                     };
-                    return `<tr><td>${stage.name}</td><td>${cell("knowledge")}</td><td>${cell("skill")}</td><td>${cell("tech")}</td></tr>`;
+                    return `<tr><td class="stage-cell">${stage.name}</td>${cell("knowledge", "Conocimientos")}${cell("skill", "Habilidades")}${cell("tech", "Tecnologías")}</tr>`;
                 }).join("");
                 summary.innerHTML = rows
                     ? `<table><thead><tr><th>Etapa</th><th>Conocimientos</th><th>Habilidades</th><th>Tecnologías</th></tr></thead><tbody>${rows}</tbody></table>`
