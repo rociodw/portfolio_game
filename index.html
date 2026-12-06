@@ -1083,8 +1083,8 @@
                     <div id="summary" hidden></div>
                 </div>
                 <div class="card-actions">
-                    <button class="btn" id="start" type="button">
-                        Empezar
+                    <button class="btn" id="start" type="button" disabled>
+                        Cargando…
                     </button>
                     <button
                         class="btn ghost"
@@ -1359,7 +1359,9 @@
             }
 
             const schedule = buildSchedule();
-            const assetVersion = Date.now();
+            // Versión fija de las imágenes: el navegador las guarda en caché entre visitas.
+            // Cámbiala (por ejemplo, a la fecha del día) cuando se sustituya alguna imagen.
+            const assetVersion = "2026-12-06";
             function asset(src) {
                 return `${src}?v=${assetVersion}`;
             }
@@ -1895,6 +1897,7 @@
             }
 
             function engage() {
+                if (!state.loaded) return;
                 if (state.mode !== "ready" && state.mode !== "hold") return;
                 state.mode = "playing";
                 state.last = 0;
@@ -2365,19 +2368,27 @@
 
             const poseImages = {};
 
-            Promise.all(
-                [
-                    ...Object.values(POSES),
-                    ...GHOST,
-                    ...Object.values(ICONS),
-                    "assets/meta/meta",
-                    ...STAGES.flatMap((stage) => [
-                        stage.bg,
-                        stage.jump,
-                        stage.duck,
-                    ]),
-                ].map((src) => loadImage(asset(src))),
-            ).then((loaded) => {
+            // Carga de imágenes: el botón «Empezar» se activa solo cuando todo está listo
+            // (en móvil puede tardar); mientras, muestra el progreso.
+            const startButton = document.getElementById("start");
+            const preload = [
+                ...Object.values(POSES),
+                ...GHOST,
+                ...Object.values(ICONS),
+                "assets/meta/meta",
+                ...STAGES.flatMap((stage) => [stage.bg, stage.jump, stage.duck]),
+            ];
+            let loadedCount = 0;
+            Promise.allSettled(
+                preload.map((src) =>
+                    loadImage(asset(src)).finally(() => {
+                        loadedCount += 1;
+                        if (!state.loaded)
+                            startButton.textContent = `Cargando… ${Math.round((loadedCount / preload.length) * 100)} %`;
+                    }),
+                ),
+            ).then((results) => {
+                const loaded = results.filter((r) => r.status === "fulfilled").map((r) => r.value);
                 loaded.forEach((img) => measure(img));
                 Object.keys(POSES).forEach((key) => {
                     const match = loaded.find((img) =>
@@ -2385,9 +2396,19 @@
                     );
                     poseImages[key] = match;
                 });
+                if (Object.values(poseImages).some((img) => !img) || loaded.length < preload.length) {
+                    // Falló alguna imagen (conexión inestable): se ofrece recargar en vez de quedarse colgado.
+                    state.loadFailed = true;
+                    startButton.textContent = "No se ha podido cargar. Reintentar";
+                    startButton.disabled = false;
+                    return;
+                }
                 state.jumpApex = 128;
                 state.gravity = (8 * state.jumpApex) / (JUMP_TIME * JUMP_TIME);
                 resetGame();
+                state.loaded = true;
+                startButton.textContent = "Empezar";
+                startButton.disabled = false;
                 requestAnimationFrame(tick);
             });
 
@@ -2468,6 +2489,11 @@
             }
 
             document.getElementById("start").addEventListener("click", () => {
+                if (state.loadFailed) {
+                    location.reload();
+                    return;
+                }
+                if (!state.loaded) return;
                 if (state.mode === "restart") {
                     resetGame();
                     state.mode = "hold";
